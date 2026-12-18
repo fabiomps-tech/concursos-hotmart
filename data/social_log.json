@@ -73,5 +73,20 @@
     "scheduled_for": "2026-12-18T20:00:00-03:00",
     "uploaded_at": "2026-12-18T14:38:22.986832+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_10",
+    "curso_num": 10,
+    "concurso": "SEFAZ-GO",
+    "title": "SEFAZ-GO (Pós-Edital) — Economia Esquematizada para Auditor Fiscal",
+    "hotmart_code": "p109047530y",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "6c0Ey7RWhWQ",
+    "remote_url": "https://www.youtube.com/shorts/6c0Ey7RWhWQ",
+    "voice_variant": "B",
+    "scheduled_for": "2026-12-18T21:30:00-03:00",
+    "uploaded_at": "2026-12-18T16:07:05.520656+00:00",
+    "cancelled": false
   }
 ]
