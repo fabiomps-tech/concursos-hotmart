@@ -1,0 +1,455 @@
+"""Automação local Playwright (Windows, PT-BR, zero tokens de IA) para TikTok Studio.
+
+Flags CLI:
+  --login        Abre o Chrome normal no perfil dedicado para login manual.
+  --dry-run      Lista os vídeos elegíveis e os horários calculados sem abrir navegador.
+  --max N        Limite de vídeos a agendar nesta execução (padrão: 4).
+  --headless     Roda em modo headless (padrão: janela visível).
+  --fetch-media  Baixa `tiktok_prontos/` da branch órfã `origin/media` (sem deixar nada em stage).
+  --push         Commita e envia `data/tiktok_studio_log.json` para `origin/main`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from browser_local import TIKTOK_UPLOAD_URL, detect_login_or_captcha, open_chrome_for_manual_login, open_tiktok_context
+from config import BASE_DIR, BRT, OUTPUT_DIR
+from tiktok_studio import (
+    TIKTOK_PRONTOS_DIR,
+    TIKTOK_STUDIO_LOG_PATH,
+    list_eligible_videos,
+    next_free_slots,
+    registrar,
+)
+
+DEBUG_DIR = OUTPUT_DIR / "debug_tiktok"
+
+
+def _save_debug_screenshot(page, slug: str, etapa: str) -> Path:
+    DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+    safe_etapa = re.sub(r"[^a-zA-Z0-9_-]+", "_", etapa)
+    path = DEBUG_DIR / f"{slug}_{safe_etapa}.png"
+    try:
+        page.screenshot(path=str(path), full_page=True)
+    except Exception:
+        pass
+    return path
+
+
+def fetch_media_from_branch() -> None:
+    """Baixa `tiktok_prontos/` da branch órfã `origin/media` sem deixar arquivos na staging area."""
+    print("[auto_tiktok] Buscando mídia da branch origin/media...")
+    subprocess.run(["git", "fetch", "origin", "media"], cwd=str(BASE_DIR), check=False)
+    TIKTOK_PRONTOS_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Na branch órfã `media`, os arquivos ficam em `tiktok_prontos/` na raiz da branch
+    chk = subprocess.run(
+        ["git", "checkout", "FETCH_HEAD", "--", "tiktok_prontos"],
+        cwd=str(BASE_DIR),
+        capture_output=True,
+        text=True,
+    )
+    if chk.returncode == 0:
+        src_dir = BASE_DIR / "tiktok_prontos"
+        if src_dir.exists():
+            import shutil
+
+            for f in src_dir.iterdir():
+                if f.is_file():
+                    shutil.copy2(f, TIKTOK_PRONTOS_DIR / f.name)
+            shutil.rmtree(src_dir, ignore_errors=True)
+        subprocess.run(["git", "reset", "-q", "HEAD", "--", "tiktok_prontos"], cwd=str(BASE_DIR), check=False)
+    else:
+        # Fallback caso estejam sob `output/tiktok_prontos`
+        subprocess.run(
+            ["git", "checkout", "FETCH_HEAD", "--", "output/tiktok_prontos"],
+            cwd=str(BASE_DIR),
+            check=False,
+        )
+
+    # Regra obrigatória: nunca deixar vídeos na staging area
+    subprocess.run(["git", "reset", "-q", "HEAD", "--", "output"], cwd=str(BASE_DIR), check=False)
+
+
+def push_log_to_main() -> None:
+    """Commita e envia apenas `data/tiktok_studio_log.json` para `origin/main`."""
+    if not TIKTOK_STUDIO_LOG_PATH.exists():
+        return
+    subprocess.run(["git", "add", "data/tiktok_studio_log.json"], cwd=str(BASE_DIR), check=True)
+    diff = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(BASE_DIR))
+    if diff.returncode != 0:
+        subprocess.run(
+            ["git", "commit", "-m", "chore: registra agendamentos TikTok Studio [skip ci]"],
+            cwd=str(BASE_DIR),
+            check=True,
+        )
+        subprocess.run(["git", "pull", "--rebase", "--autostash", "origin", "main"], cwd=str(BASE_DIR), check=True)
+        subprocess.run(["git", "push", "origin", "main"], cwd=str(BASE_DIR), check=True)
+
+
+def _dismiss_popups(page) -> None:
+    """Fecha popups de boas-vindas/novidade antes de interagir com a legenda."""
+    selectors = (
+        "#react-joyride-portal button",
+        "button:has-text('Entendi')",
+        "button:has-text('Got it')",
+        "button:has-text('Pular')",
+        "button:has-text('Skip')",
+    )
+    for _ in range(3):
+        clicked = False
+        for sel in selectors:
+            try:
+                loc = page.locator(sel).first
+                if loc.count() > 0 and loc.is_visible():
+                    loc.click(timeout=2000)
+                    page.wait_for_timeout(400)
+                    clicked = True
+            except Exception:
+                continue
+        if not clicked:
+            break
+
+
+def _click_first_visible(page, selectors: tuple[str, ...], timeout_ms: int = 4000) -> bool:
+    for sel in selectors:
+        try:
+            loc = page.locator(sel).first
+            if loc.count() > 0:
+                loc.wait_for(state="visible", timeout=timeout_ms)
+                loc.scroll_into_view_if_needed()
+                loc.click(timeout=timeout_ms)
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _toggle_switch_near_label(page, label_regex: str) -> bool:
+    """Ativa um `[role="switch"]` associado ao texto, filtrando estritamente por `[role="switch"]`."""
+    try:
+        # Procura o switch dentro do container mais próximo do texto alvo
+        js = """
+        (pattern) => {
+          const re = new RegExp(pattern, 'i');
+          const switches = Array.from(document.querySelectorAll('[role="switch"]'));
+          for (const sw of switches) {
+            let el = sw.parentElement;
+            for (let depth = 0; depth < 6 && el; depth++) {
+              if (re.test(el.innerText || '')) {
+                const checked = sw.getAttribute('aria-checked') === 'true';
+                if (!checked) sw.click();
+                return { found: true, toggled: !checked };
+              }
+              el = el.parentElement;
+            }
+          }
+          return { found: false, toggled: false };
+        }
+        """
+        res = page.evaluate(js, label_regex)
+        return bool(res and res.get("found"))
+    except Exception:
+        return False
+
+
+def _set_schedule_date_and_time(page, target_dt: datetime) -> None:
+    """Ajusta data e hora nos dropdowns de texto do TikTok Studio em PT-BR."""
+    target_brt = target_dt.astimezone(BRT)
+    today_brt = datetime.now(BRT).date()
+
+    # 1. Data: se já for o dia alvo, manter; se for outro dia, clicar no dropdown de data e escolher o dia
+    if target_brt.date() != today_brt:
+        date_dropdown = page.locator(
+            "button:has-text(' de '), span:has-text(' de '), [class*='date'] button, [class*='date'] span"
+        ).filter(has_text=re.compile(r"\d{1,2}\s+de\s+[a-zç]{3}", re.I)).first
+        if date_dropdown.count() > 0 and date_dropdown.is_visible():
+            date_dropdown.click(timeout=4000)
+            page.wait_for_timeout(500)
+            day_str = str(target_brt.day)
+            day_cell = page.locator(f"[role='gridcell']:has-text('{day_str}'), span.day:text-is('{day_str}'), div:text-is('{day_str}')").last
+            if day_cell.count() > 0 and day_cell.is_visible():
+                day_cell.click(timeout=4000)
+                page.wait_for_timeout(400)
+
+    # 2. Hora: clicar no dropdown HH:MM, selecionar hora e minuto no popover e clicar fora
+    time_re = re.compile(r"^\s*\d{2}:\d{2}\s*$")
+    time_btn = page.locator("span, button, div").filter(has_text=time_re).last
+    time_btn.scroll_into_view_if_needed()
+    time_btn.click(timeout=5000)
+    page.wait_for_timeout(500)
+
+    hh_str = f"{target_brt.hour:02d}"
+    mm_str = f"{target_brt.minute:02d}"
+
+    # Seleciona coluna de horas (primeira lista) e coluna de minutos (segunda lista)
+    selected_via_js = page.evaluate(
+        """
+        ([hh, mm]) => {
+          const lists = Array.from(document.querySelectorAll('.tiktok-timepicker-option-list, [class*="timepicker"] ul, [class*="time-picker"] ul, [role="listbox"]'));
+          if (lists.length >= 2) {
+            const pick = (container, val) => {
+              const opts = Array.from(container.querySelectorAll('span, li, div, button'));
+              const match = opts.find(el => (el.textContent || '').trim() === val);
+              if (match) { match.scrollIntoView({ block: 'center' }); match.click(); return true; }
+              return false;
+            };
+            const okH = pick(lists[0], hh);
+            const okM = pick(lists[1], mm);
+            return okH && okM;
+          }
+          return false;
+        }
+        """,
+        [hh_str, mm_str],
+    )
+    if not selected_via_js:
+        # Fallback por texto exato no popover
+        h_loc = page.locator(f"span:text-is('{hh_str}'), li:text-is('{hh_str}')").first
+        if h_loc.count() > 0:
+            h_loc.scroll_into_view_if_needed()
+            h_loc.click(timeout=3000)
+            page.wait_for_timeout(300)
+        m_loc = page.locator(f"span:text-is('{mm_str}'), li:text-is('{mm_str}')").last
+        if m_loc.count() > 0:
+            m_loc.scroll_into_view_if_needed()
+            m_loc.click(timeout=3000)
+            page.wait_for_timeout(300)
+
+    # Clica fora para fechar o popover
+    page.keyboard.press("Escape")
+    page.mouse.click(20, 20)
+    page.wait_for_timeout(400)
+
+
+def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> dict[str, Any]:
+    """Executa o fluxo completo (a..l) no TikTok Studio para 1 vídeo."""
+    slug = item["slug"]
+    stage = "01_open_upload"
+    try:
+        # a) Abrir upload e aguardar até 5s verificando redirecionamento /login ou input[type="file"]
+        page.goto(TIKTOK_UPLOAD_URL, wait_until="domcontentloaded", timeout=30000)
+        file_input = None
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            issue = detect_login_or_captcha(page)
+            if issue:
+                _save_debug_screenshot(page, slug, "blocked_" + issue.split()[0])
+                return {"status": "blocked", "slug": slug, "reason": issue}
+            loc = page.locator('input[type="file"]').first
+            if loc.count() > 0:
+                file_input = loc
+                break
+            page.wait_for_timeout(300)
+
+        if file_input is None:
+            # Aguarda mais um pouco se a SPA ainda estiver montando
+            file_input = page.locator('input[type="file"]').first
+            file_input.wait_for(state="attached", timeout=15000)
+
+        issue = detect_login_or_captcha(page)
+        if issue:
+            _save_debug_screenshot(page, slug, "blocked_post_load")
+            return {"status": "blocked", "slug": slug, "reason": issue}
+
+        # b) Enviar .mp4 e aguardar editor de legenda ficar visível
+        stage = "02_upload_file"
+        file_input.set_input_files(item["video_path"])
+        editor = page.locator('.public-DraftEditor-content, [contenteditable="true"]').first
+        editor.wait_for(state="visible", timeout=60000)
+        page.wait_for_timeout(1200)
+
+        # c) Fechar popups de boas-vindas/novidade
+        stage = "03_dismiss_popups"
+        _dismiss_popups(page)
+
+        # d) Clicar no editor, selecionar tudo, apagar, colar legenda e Escape
+        stage = "04_fill_caption"
+        editor.click(timeout=5000)
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Backspace")
+        page.wait_for_timeout(200)
+        page.keyboard.insert_text(item["caption"])
+        page.wait_for_timeout(400)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+
+        # e) Clicar em "Exibir mais" (fallback: "Mostrar mais" / "Show more")
+        stage = "05_show_more"
+        _click_first_visible(
+            page,
+            (
+                "button:has-text('Exibir mais')",
+                "span:has-text('Exibir mais')",
+                "button:has-text('Mostrar mais')",
+                "span:has-text('Mostrar mais')",
+                "button:has-text('Show more')",
+            ),
+            timeout_ms=3000,
+        )
+        page.wait_for_timeout(500)
+
+        # f) Marcações adequadas ao projeto (narração edge-tts = IA + divulgação #publi afiliado)
+        stage = "06_disclosures"
+        _toggle_switch_near_label(page, r"Conte[úu]do gerado por IA|AI-generated content")
+        page.wait_for_timeout(300)
+        if _toggle_switch_near_label(page, r"Divulgue o conte[úu]do|Disclose video content"):
+            page.wait_for_timeout(400)
+            _click_first_visible(
+                page,
+                (
+                    "label:has-text('Conteúdo de marca')",
+                    "span:has-text('Conteúdo de marca')",
+                    "label:has-text('Branded content')",
+                ),
+                timeout_ms=2500,
+            )
+
+        # g) Em "Quando publicar", clicar em "Programar" (fallback: "Agendar" / "Schedule")
+        stage = "07_select_schedule"
+        ok_sched = _click_first_visible(
+            page,
+            (
+                "label:has-text('Programar')",
+                "span:text-is('Programar')",
+                "label:has-text('Agendar')",
+                "span:text-is('Agendar')",
+                "label:has-text('Schedule')",
+            ),
+            timeout_ms=5000,
+        )
+        if not ok_sched:
+            raise RuntimeError("Não encontrou a opção Programar/Agendar em 'Quando publicar'.")
+        page.wait_for_timeout(600)
+
+        # h) Ajustar data e hora (dropdowns de texto PT-BR)
+        stage = "08_set_datetime"
+        _set_schedule_date_and_time(page, target_dt)
+
+        # i) Clicar no botão final "Agendar" / "Programar"
+        stage = "09_click_submit"
+        submit = page.locator('button[data-e2e="post_video_button"]').first
+        if submit.count() == 0:
+            submit = page.locator("button:has-text('Programar'), button:has-text('Agendar'), button:has-text('Schedule')").last
+        submit.scroll_into_view_if_needed()
+        submit.click(timeout=10000)
+        page.wait_for_timeout(1500)
+
+        # j) Se abrir modal "Continuar publicando?", clicar em "Publicar agora" / "Continuar"
+        stage = "10_confirm_modal"
+        _click_first_visible(
+            page,
+            (
+                "button:has-text('Publicar agora')",
+                "button:has-text('Post now')",
+                "button:has-text('Continuar')",
+                "button:has-text('Agendar mesmo assim')",
+            ),
+            timeout_ms=4000,
+        )
+
+        # k) Aguardar confirmação na tela ou redirecionamento para /content
+        stage = "11_wait_confirmation"
+        confirmed = False
+        conf_deadline = time.monotonic() + 25.0
+        while time.monotonic() < conf_deadline:
+            issue = detect_login_or_captcha(page)
+            if issue:
+                _save_debug_screenshot(page, slug, "captcha_after_submit")
+                return {"status": "blocked", "slug": slug, "reason": issue}
+            if "/content" in (page.url or "").lower():
+                confirmed = True
+                break
+            toast = page.locator(
+                "text=/agendad|programad|scheduled|Vídeo enviado|Your video has been scheduled/i"
+            ).first
+            if toast.count() > 0 and toast.is_visible():
+                confirmed = True
+                break
+            page.wait_for_timeout(500)
+
+        if not confirmed:
+            raise RuntimeError("Tempo esgotado aguardando confirmação de agendamento ou /content.")
+
+        # Só registra no log após confirmação real!
+        entry = registrar(slug, target_dt, video_path=item["video_path"])
+        return {"status": "scheduled", **entry}
+
+    except Exception as exc:
+        shot = _save_debug_screenshot(page, slug, stage)
+        return {
+            "status": "error",
+            "slug": slug,
+            "stage": stage,
+            "error": str(exc),
+            "screenshot": str(shot),
+        }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Automação local Playwright para agendamento no TikTok Studio.")
+    parser.add_argument("--login", action="store_true", help="Abre Chrome normal no perfil dedicado para login manual.")
+    parser.add_argument("--dry-run", action="store_true", help="Apenas lista vídeos elegíveis e horários sem abrir navegador.")
+    parser.add_argument("--max", type=int, default=4, dest="max_videos", help="Máximo de vídeos por execução (padrão: 4).")
+    parser.add_argument("--headless", action="store_true", help="Executa navegador oculto (padrão: janela visível).")
+    parser.add_argument("--fetch-media", action="store_true", help="Baixa tiktok_prontos/ da branch origin/media antes.")
+    parser.add_argument("--push", action="store_true", help="Faz commit e push de data/tiktok_studio_log.json para main.")
+    args = parser.parse_args(argv)
+
+    if args.login:
+        proc = open_chrome_for_manual_login()
+        proc.wait()
+        return 0
+
+    if args.fetch_media:
+        fetch_media_from_branch()
+
+    eligible = list_eligible_videos()[: max(0, args.max_videos)]
+    slots = next_free_slots(len(eligible))
+    plan = [
+        {
+            "slug": item["slug"],
+            "video_path": item["video_path"],
+            "size_kb": round(item["size_bytes"] / 1024, 1),
+            "age_hours": item["age_hours"],
+            "agendado_para": slot.isoformat(),
+        }
+        for item, slot in zip(eligible, slots)
+    ]
+
+    if args.dry_run:
+        print(json.dumps({"dry_run": True, "eligible_count": len(plan), "plan": plan}, ensure_ascii=False, indent=2))
+        return 0
+
+    if not eligible:
+        print(json.dumps({"status": "no_eligible_videos", "scheduled": []}, ensure_ascii=False, indent=2))
+        return 0
+
+    results: list[dict[str, Any]] = []
+    with open_tiktok_context(headless=args.headless) as (_, page):
+        for item, slot in zip(eligible, slots):
+            res = schedule_single_video(page, item, slot)
+            results.append(res)
+            if res.get("status") == "blocked":
+                print(f"[auto_tiktok] Interrompido: {res['reason']}")
+                break
+
+    if args.push and any(r.get("status") == "scheduled" for r in results):
+        push_log_to_main()
+
+    print(json.dumps({"results": results}, ensure_ascii=False, indent=2))
+    has_failure = any(r.get("status") in {"error", "blocked"} for r in results)
+    return 1 if has_failure else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

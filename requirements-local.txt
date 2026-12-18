@@ -1,0 +1,2 @@
+# Dependências extras apenas para automação local no Windows (TikTok Studio)
+playwright>=1.48.0
