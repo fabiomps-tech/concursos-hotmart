@@ -28,5 +28,50 @@
     "scheduled_for": "2026-12-18T13:30:00-03:00",
     "uploaded_at": "2026-12-18T13:31:49.711868+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_5",
+    "curso_num": 5,
+    "concurso": "Redação para Concursos",
+    "title": "Manual de Redação do Aluno — Redação do Zero Passo a Passo",
+    "hotmart_code": "s109047159c",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "999EMtM3oHU",
+    "remote_url": "https://www.youtube.com/shorts/999EMtM3oHU",
+    "voice_variant": "A",
+    "scheduled_for": "2026-12-18T16:30:00-03:00",
+    "uploaded_at": "2026-12-18T14:37:48.076991+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_4",
+    "curso_num": 4,
+    "concurso": "Carreiras Jurídicas e Policiais",
+    "title": "Curso Talon — Direito Penal, Processo Penal e Execução Penal",
+    "hotmart_code": "q109046981e",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "UhewnMN_VNE",
+    "remote_url": "https://www.youtube.com/shorts/UhewnMN_VNE",
+    "voice_variant": "A",
+    "scheduled_for": "2026-12-18T18:30:00-03:00",
+    "uploaded_at": "2026-12-18T14:38:06.442708+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_3",
+    "curso_num": 3,
+    "concurso": "Banco do Brasil",
+    "title": "Banco do Brasil — Matemática: Curso Teórico com Questões Cesgranrio",
+    "hotmart_code": "t109047127d",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "BnGgzyAdSrI",
+    "remote_url": "https://www.youtube.com/shorts/BnGgzyAdSrI",
+    "voice_variant": "A",
+    "scheduled_for": "2026-12-18T20:00:00-03:00",
+    "uploaded_at": "2026-12-18T14:38:22.986832+00:00",
+    "cancelled": false
   }
 ]
