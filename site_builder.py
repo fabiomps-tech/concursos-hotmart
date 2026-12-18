@@ -723,19 +723,9 @@ def build_site(
         encoding="utf-8",
     )
     (dist / "robots.txt").write_text(
-        f"User-agent: *\nAllow: /\nDisallow: /painel/\nSitemap: {site_url}/sitemap.xml\n",
+        f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n",
         encoding="utf-8",
     )
-
-    # --- Painel de Métricas (Views + Cliques + Compras Hotmart, auto-refresh 15 min) ---
-    painel_dir = dist / "painel"
-    painel_dir.mkdir(parents=True, exist_ok=True)
-    painel_html = render_dashboard_html(
-        site_name=site_name,
-        tracker_url=get_click_tracker_url(),
-        github_repo="fabiomps-tech/concursos-hotmart",
-    )
-    (painel_dir / "index.html").write_text(painel_html, encoding="utf-8")
 
     db.set_state("last_site_build", datetime.now(BRT).isoformat())
     return {

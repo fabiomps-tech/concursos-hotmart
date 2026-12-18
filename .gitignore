@@ -16,6 +16,7 @@ data/tiktok_token.json
 # Build & Media outputs (mídia vai para a branch órfã `media`, nunca `main`)
 dist/
 output/
+painel.html
 *.mp4
 *.mp3
 *.wav

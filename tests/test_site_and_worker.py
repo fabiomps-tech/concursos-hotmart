@@ -40,10 +40,8 @@ def test_build_site_generates_seo_pages_and_legal_notices(tmp_path: Path):
         assert (dist / "area" / slugify(area) / "index.html").exists()
 
     assert (dist / "curso" / queue[0]["slug"] / "index.html").exists()
-    assert (dist / "painel" / "index.html").exists()
-    painel_html = (dist / "painel" / "index.html").read_text(encoding="utf-8")
-    assert "noindex, nofollow" in painel_html
-    assert "15 * 60" in painel_html
+    # Painel de métricas deve ser 100% local (nunca publicado no Cloudflare Pages)
+    assert not (dist / "painel").exists()
 
     dry = deploy_to_cloudflare_pages(dist_dir=dist, dry_run=True)
     assert dry["dry_run"] is True
