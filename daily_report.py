@@ -183,6 +183,8 @@ def generate_daily_report(
 
     ab = summary["voice_ab"]
     clicks = summary["vitrine_clicks"]
+    sales = summary["hotmart_sales"]
+    tt_views = summary["tiktok_views"]
 
     lines = [
         f"# Relatório Diário — {today_brt}",
@@ -197,10 +199,12 @@ def generate_daily_report(
     lines.extend(
         [
             "",
-            "## Shorts & YouTube",
-            f"- Publicados hoje: **{summary['youtube_today']} / {summary['youtube_daily_target']}**",
+            "## Visualizações (YouTube + TikTok — sem IA)",
+            f"- YouTube Shorts publicados hoje: **{summary['youtube_today']} / {summary['youtube_daily_target']}**",
+            f"- YouTube visualizações totais (rastreadas): **{summary['youtube_total_views']}**",
             f"- Vídeos vencidos não públicos (oEmbed): **{len(due_not_public)}**",
             f"- Status YouTube: **{'PAUSADO' if yt_paused else 'Ativo'}**",
+            f"- TikTok visualizações totais: **{tt_views['total_views']}** ({tt_views['videos_count']} vídeo(s) lido(s))",
             "",
             "## Teste A/B de Voz (`edge-tts`)",
             f"- Voz A (Antonio): **{ab['A_antonio']['avg_views']}** views médias ({ab['A_antonio']['count']} vídeos)",
@@ -212,6 +216,13 @@ def generate_daily_report(
             f"- Total de cliques registrados: **{clicks['total']}**",
             f"- Top concursos: {clicks['top_concursos']}",
             f"- Top áreas: {clicks['top_areas']}",
+            "",
+            "## Compras & Conversão Hotmart (Webhook sem IA)",
+            f"- Compras aprovadas: **{sales['approved_count']}** (reembolsos/cancelamentos: {sales['refunded_count']})",
+            f"- Receita rastreada: **R$ {sales['total_revenue']:.2f}** | Comissão: **R$ {sales['total_commission']:.2f}**",
+            f"- Taxa de conversão (cliques → compras): **{sales['conversion_rate_pct']}%**",
+            f"- Por rede (`src`): {sales['by_src']}",
+            f"- Por curso (`sck`): {sales['by_sck']}",
             "",
             "## Fila de Cursos",
             f"- Último `added_at`: `{queue_status['latest_added_at'] or 'n/a'}` ({queue_status['age_days']} dia(s))",
@@ -242,7 +253,11 @@ def generate_daily_report(
             "date": today_brt,
             "alerts_count": len(alerts),
             "youtube_today": summary["youtube_today"],
+            "youtube_total_views": summary["youtube_total_views"],
+            "tiktok_total_views": tt_views["total_views"],
             "total_clicks": clicks["total"],
+            "sales_approved": sales["approved_count"],
+            "total_commission": sales["total_commission"],
             "voice_ab": ab,
         }
     )

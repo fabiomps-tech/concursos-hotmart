@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from browser_local import TIKTOK_UPLOAD_URL, detect_login_or_captcha, open_chrome_for_manual_login, open_tiktok_context
-from config import BASE_DIR, BRT, OUTPUT_DIR
+from config import BASE_DIR, BRT, OUTPUT_DIR, TIKTOK_VIEWS_PATH
 from tiktok_studio import (
     TIKTOK_PRONTOS_DIR,
     TIKTOK_STUDIO_LOG_PATH,
@@ -31,7 +31,72 @@ from tiktok_studio import (
     registrar,
 )
 
+TIKTOK_CONTENT_URL = "https://www.tiktok.com/tiktokstudio/content"
 DEBUG_DIR = OUTPUT_DIR / "debug_tiktok"
+
+
+def parse_compact_count(raw: str) -> int:
+    """Converte números compactos do TikTok Studio (ex.: '1,2 mil', '3.5K', '420') em int."""
+    text = str(raw or "").strip().lower().replace("\xa0", " ")
+    if not text:
+        return 0
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(mil|k|m|mi)?", text)
+    if not m:
+        return 0
+    num = float(m.group(1).replace(",", "."))
+    unit = m.group(2) or ""
+    if unit in {"mil", "k"}:
+        return int(round(num * 1000))
+    if unit in {"m", "mi"}:
+        return int(round(num * 1_000_000))
+    return int(round(num))
+
+
+def collect_tiktok_views(page, out_path: Path | str = TIKTOK_VIEWS_PATH) -> dict[str, Any]:
+    """Lê visualizações da tabela de publicações do TikTok Studio (100% sem IA)."""
+    page.goto(TIKTOK_CONTENT_URL, wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(3500)
+    issue = detect_login_or_captcha(page)
+    if issue:
+        return {"status": "blocked", "reason": issue, "videos": [], "total_views": 0}
+
+    rows = page.evaluate(
+        """
+        () => {
+          const out = [];
+          const trs = Array.from(document.querySelectorAll('table tbody tr, [role="row"]'));
+          for (const row of trs) {
+            const cells = Array.from(row.querySelectorAll('td, [role="cell"]'));
+            if (cells.length < 3) continue;
+            const title = (cells[0].innerText || '').trim().split('\\n')[0].slice(0, 120);
+            const nums = cells.slice(1).map(c => (c.innerText || '').trim());
+            if (title) out.push({ title, cols: nums });
+          }
+          return out;
+        }
+        """
+    )
+
+    videos: list[dict[str, Any]] = []
+    for r in rows or []:
+        cols = r.get("cols") or []
+        # Geralmente a coluna de visualizações é o primeiro número puro/compacto após status/privacidade
+        views = 0
+        for col in cols:
+            if re.match(r"^\d+(?:[.,]\d+)?\s*(?:mil|k|m|mi)?$", col.strip(), re.I):
+                views = parse_compact_count(col)
+                break
+        videos.append({"title": r.get("title", ""), "views": views})
+
+    payload = {
+        "updated_at": datetime.now(BRT).isoformat(),
+        "total_views": sum(v["views"] for v in videos),
+        "videos": videos,
+    }
+    target = Path(out_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return payload
 
 
 def _save_debug_screenshot(page, slug: str, etapa: str) -> Path:
@@ -81,14 +146,15 @@ def fetch_media_from_branch() -> None:
 
 
 def push_log_to_main() -> None:
-    """Commita e envia apenas `data/tiktok_studio_log.json` para `origin/main`."""
-    if not TIKTOK_STUDIO_LOG_PATH.exists():
+    """Commita e envia `data/tiktok_studio_log.json` e `data/tiktok_views.json` para `origin/main`."""
+    files = [p for p in ("data/tiktok_studio_log.json", "data/tiktok_views.json") if (BASE_DIR / p).exists()]
+    if not files:
         return
-    subprocess.run(["git", "add", "data/tiktok_studio_log.json"], cwd=str(BASE_DIR), check=True)
+    subprocess.run(["git", "add", *files], cwd=str(BASE_DIR), check=True)
     diff = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(BASE_DIR))
     if diff.returncode != 0:
         subprocess.run(
-            ["git", "commit", "-m", "chore: registra agendamentos TikTok Studio [skip ci]"],
+            ["git", "commit", "-m", "chore: registra agendamentos e views TikTok Studio [skip ci]"],
             cwd=str(BASE_DIR),
             check=True,
         )
@@ -424,7 +490,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max", type=int, default=4, dest="max_videos", help="Máximo de vídeos por execução (padrão: 4).")
     parser.add_argument("--headless", action="store_true", help="Executa navegador oculto (padrão: janela visível).")
     parser.add_argument("--fetch-media", action="store_true", help="Baixa tiktok_prontos/ da branch origin/media antes.")
-    parser.add_argument("--push", action="store_true", help="Faz commit e push de data/tiktok_studio_log.json para main.")
+    parser.add_argument("--collect-views", action="store_true", help="Coleta visualizações do TikTok Studio em data/tiktok_views.json.")
+    parser.add_argument("--push", action="store_true", help="Faz commit e push de data/tiktok_studio_log.json e tiktok_views.json para main.")
     args = parser.parse_args(argv)
 
     if args.login:
@@ -452,11 +519,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"dry_run": True, "eligible_count": len(plan), "plan": plan}, ensure_ascii=False, indent=2))
         return 0
 
-    if not eligible:
+    if not eligible and not args.collect_views:
         print(json.dumps({"status": "no_eligible_videos", "scheduled": []}, ensure_ascii=False, indent=2))
         return 0
 
     results: list[dict[str, Any]] = []
+    views_res: dict[str, Any] | None = None
     with open_tiktok_context(headless=args.headless) as (_, page):
         for item, slot in zip(eligible, slots):
             res = schedule_single_video(page, item, slot)
@@ -464,11 +532,13 @@ def main(argv: list[str] | None = None) -> int:
             if res.get("status") == "blocked":
                 print(f"[auto_tiktok] Interrompido: {res['reason']}")
                 break
+        if args.collect_views:
+            views_res = collect_tiktok_views(page)
 
-    if args.push and any(r.get("status") == "scheduled" for r in results):
+    if args.push and (any(r.get("status") == "scheduled" for r in results) or views_res is not None):
         push_log_to_main()
 
-    print(json.dumps({"results": results}, ensure_ascii=False, indent=2))
+    print(json.dumps({"results": results, "tiktok_views": views_res}, ensure_ascii=False, indent=2))
     has_failure = any(r.get("status") in {"error", "blocked"} for r in results)
     return 1 if has_failure else 0
 
