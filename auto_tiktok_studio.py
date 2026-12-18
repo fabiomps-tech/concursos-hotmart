@@ -97,27 +97,34 @@ def push_log_to_main() -> None:
 
 
 def _dismiss_popups(page) -> None:
-    """Fecha popups de boas-vindas/novidade antes de interagir com a legenda."""
+    """Fecha popups de boas-vindas/novidade e modais iniciais antes de interagir com a legenda."""
     selectors = (
+        "[role='dialog'] button:has-text('Cancelar')",
+        ".TUXModal-overlay button:has-text('Cancelar')",
+        "[data-floating-ui-portal] button:has-text('Cancelar')",
         "#react-joyride-portal button",
         "button:has-text('Entendi')",
         "button:has-text('Got it')",
         "button:has-text('Pular')",
         "button:has-text('Skip')",
     )
-    for _ in range(3):
+    for _ in range(6):
         clicked = False
         for sel in selectors:
             try:
                 loc = page.locator(sel).first
                 if loc.count() > 0 and loc.is_visible():
-                    loc.click(timeout=2000)
-                    page.wait_for_timeout(400)
+                    loc.click(timeout=2000, force=True)
+                    page.wait_for_timeout(500)
                     clicked = True
             except Exception:
                 continue
         if not clicked:
-            break
+            # Aguarda um ciclo extra caso o joyride esteja montando assincronamente
+            page.wait_for_timeout(600)
+            has_joyride = page.locator("#react-joyride-portal button").count() > 0
+            if not has_joyride:
+                break
 
 
 def _click_first_visible(page, selectors: tuple[str, ...], timeout_ms: int = 4000) -> bool:
@@ -137,7 +144,6 @@ def _click_first_visible(page, selectors: tuple[str, ...], timeout_ms: int = 400
 def _toggle_switch_near_label(page, label_regex: str) -> bool:
     """Ativa um `[role="switch"]` associado ao texto, filtrando estritamente por `[role="switch"]`."""
     try:
-        # Procura o switch dentro do container mais próximo do texto alvo
         js = """
         (pattern) => {
           const re = new RegExp(pattern, 'i');
@@ -146,9 +152,12 @@ def _toggle_switch_near_label(page, label_regex: str) -> bool:
             let el = sw.parentElement;
             for (let depth = 0; depth < 6 && el; depth++) {
               if (re.test(el.innerText || '')) {
-                const checked = sw.getAttribute('aria-checked') === 'true';
-                if (!checked) sw.click();
-                return { found: true, toggled: !checked };
+                const isChecked = sw.getAttribute('aria-checked') === 'true' || sw.checked === true;
+                if (!isChecked) {
+                  sw.scrollIntoView({ block: 'center' });
+                  sw.click();
+                }
+                return { found: true, toggled: !isChecked };
               }
               el = el.parentElement;
             }
@@ -225,9 +234,9 @@ def _set_schedule_date_and_time(page, target_dt: datetime) -> None:
             m_loc.click(timeout=3000)
             page.wait_for_timeout(300)
 
-    # Clica fora para fechar o popover
+    # Clica em área neutra (nunca no logo do topo esquerdo!) para fechar o popover
     page.keyboard.press("Escape")
-    page.mouse.click(20, 20)
+    page.mouse.click(700, 120)
     page.wait_for_timeout(400)
 
 
@@ -329,6 +338,19 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> di
         )
         if not ok_sched:
             raise RuntimeError("Não encontrou a opção Programar/Agendar em 'Quando publicar'.")
+        page.wait_for_timeout(600)
+
+        # Modal de primeira vez: "Permitir que o vídeo seja salvo para publicação agendada?"
+        _click_first_visible(
+            page,
+            (
+                "[role='dialog'] button:has-text('Permitir')",
+                ".TUXModal-overlay button:has-text('Permitir')",
+                "button:has-text('Permitir')",
+                "button:has-text('Allow')",
+            ),
+            timeout_ms=2500,
+        )
         page.wait_for_timeout(600)
 
         # h) Ajustar data e hora (dropdowns de texto PT-BR)
