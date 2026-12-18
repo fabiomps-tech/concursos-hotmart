@@ -1,0 +1,76 @@
+name: Publish Long Video (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_file:
+        description: "Caminho do arquivo .mp4 na branch media (ex: compilado_semana.mp4)"
+        required: true
+      title:
+        description: "Título do vídeo longo no YouTube"
+        required: true
+      description:
+        description: "Descrição complementar"
+        required: false
+        default: ""
+      privacy:
+        description: "Privacidade inicial"
+        required: false
+        default: "unlisted"
+        type: choice
+        options:
+          - unlisted
+          - private
+          - public
+
+concurrency:
+  group: cursos-db
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish-long:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Baixar vídeo da branch media e publicar
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CHANNEL_INVITE_LINK: ${{ secrets.CHANNEL_INVITE_LINK }}
+        run: |
+          git fetch origin media
+          git checkout origin/media -- "${{ github.event.inputs.video_file }}"
+          python -u publish_long.py \
+            --video "${{ github.event.inputs.video_file }}" \
+            --title "${{ github.event.inputs.title }}" \
+            --description "${{ github.event.inputs.description }}" \
+            --privacy "${{ github.event.inputs.privacy }}"
+          rm -f "${{ github.event.inputs.video_file }}"
+
+      - name: Commitar data/long_videos_log.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/long_videos_log.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: registra vídeo longo publicado [skip ci]"
+            git pull --rebase --autostash origin main
+            git push origin main
+          fi

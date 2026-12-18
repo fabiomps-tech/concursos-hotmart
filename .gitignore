@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Env & Secrets
+.env
+.env.local
+*.key
+*.pem
+data/tiktok_token.json
+
+# Build & Media outputs (mídia vai para a branch órfã `media`, nunca `main`)
+dist/
+output/
+*.mp4
+*.mp3
+*.wav
+
+# OS
+.DS_Store
+Thumbs.db

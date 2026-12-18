@@ -1,0 +1,10 @@
+name = "vitrine-concursos-click-tracker"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "CLICKS_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Configure o segredo com:
+# wrangler secret put CLICK_TRACKER_TOKEN

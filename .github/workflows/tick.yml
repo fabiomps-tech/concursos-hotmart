@@ -1,0 +1,35 @@
+name: Tick (Despertador Horário)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Decidir workflows pela hora UTC
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          H=$(date -u +%H | sed 's/^0//')
+          echo "Hora UTC atual: ${H}"
+
+          if (( H % 3 == 0 )); then
+            echo "Disparando update_deals.yml..."
+            gh workflow run update_deals.yml --repo "$REPO"
+          fi
+
+          if [[ "$H" == "11" || "$H" == "16" || "$H" == "21" ]]; then
+            echo "Disparando render_media.yml (limit=2)..."
+            gh workflow run render_media.yml --repo "$REPO" -f limit=2
+          fi
+
+          if [[ "$H" == "10" ]]; then
+            echo "Disparando daily_report.yml (07h BRT)..."
+            gh workflow run daily_report.yml --repo "$REPO"
+          fi
