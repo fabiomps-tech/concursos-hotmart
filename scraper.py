@@ -52,6 +52,17 @@ def _parse_optional_price(value: Any) -> float | None:
         return None
 
 
+STATUS_SEM_EDITAL = "Estudo contínuo"
+
+
+def _normalize_status_edital(status: Any, banca: Any) -> str:
+    """Curso que serve para todas as bancas não tem edital próprio: nunca anuncia 'Edital Aberto'."""
+    status_txt = str(status or "").strip() or "Previsto"
+    if "todas" in strip_accents(str(banca or "")).lower():
+        return STATUS_SEM_EDITAL
+    return status_txt
+
+
 def load_queue(fila_path: Path | str = FILA_PATH) -> list[dict[str, Any]]:
     """Carrega e enriquece os cursos de `data/cursos_fila.json` com `curso_num` fixo."""
     path = Path(fila_path)
@@ -91,7 +102,7 @@ def load_queue(fila_path: Path | str = FILA_PATH) -> list[dict[str, Any]]:
                 "concurso": concurso,
                 "area": str(item.get("area", "Administrativa")).strip() or "Administrativa",
                 "banca": str(item.get("banca", "")).strip(),
-                "status_edital": str(item.get("status_edital", "Previsto")).strip() or "Previsto",
+                "status_edital": _normalize_status_edital(item.get("status_edital"), item.get("banca")),
                 "produtor": str(item.get("produtor", "")).strip(),
                 "price": price,
                 "original_price": original_price,
