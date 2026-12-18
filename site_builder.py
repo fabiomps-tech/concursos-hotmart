@@ -723,9 +723,19 @@ def build_site(
         encoding="utf-8",
     )
     (dist / "robots.txt").write_text(
-        f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n",
+        f"User-agent: *\nAllow: /\nDisallow: /painel/\nSitemap: {site_url}/sitemap.xml\n",
         encoding="utf-8",
     )
+
+    # --- Painel de Métricas (Views + Cliques + Compras Hotmart, auto-refresh 15 min) ---
+    painel_dir = dist / "painel"
+    painel_dir.mkdir(parents=True, exist_ok=True)
+    painel_html = render_dashboard_html(
+        site_name=site_name,
+        tracker_url=get_click_tracker_url(),
+        github_repo="fabiomps-tech/concursos-hotmart",
+    )
+    (painel_dir / "index.html").write_text(painel_html, encoding="utf-8")
 
     db.set_state("last_site_build", datetime.now(BRT).isoformat())
     return {
@@ -733,3 +743,282 @@ def build_site(
         "courses_count": len(courses),
         "pages_count": len(sitemap_urls),
     }
+
+
+def render_dashboard_html(
+    *,
+    site_name: str = "Vitrine Concursos",
+    tracker_url: str = "",
+    github_repo: str = "fabiomps-tech/concursos-hotmart",
+) -> str:
+    """Gera painel HTML standalone (zero segredos no código) com auto-refresh a cada 15 min."""
+    safe_site = _esc(site_name)
+    safe_tracker = _esc((tracker_url or "").rstrip("/"))
+    safe_repo = _esc(github_repo)
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painel Ao Vivo — {safe_site}</title>
+  <style>
+    :root {{
+      --bg: #0b1220; --surface: #151f32; --surface-2: #1e293b;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #facc15;
+      --green: #22c55e; --blue: #38bdf8; --red: #f87171; --border: #2b3a55;
+    }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 20px;
+    }}
+    .wrap {{ max-width: 1180px; margin: 0 auto; }}
+    header {{
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between;
+      align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px;
+    }}
+    h1 {{ margin: 0; font-size: 1.45rem; color: var(--accent); }}
+    .sub {{ color: var(--muted); font-size: 0.88rem; margin-top: 4px; }}
+    .controls {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+    .btn {{
+      background: var(--accent); color: #0f172a; border: none; border-radius: 8px;
+      padding: 8px 14px; font-weight: 800; cursor: pointer; font-size: 0.88rem;
+    }}
+    .btn-ghost {{
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }}
+    .pill {{
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 12px; font-size: 0.82rem; color: var(--muted);
+    }}
+    .kpis {{
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }}
+    .kpi {{
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }}
+    .kpi-label {{ font-size: 0.78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }}
+    .kpi-val {{ font-size: 1.8rem; font-weight: 900; margin-top: 6px; }}
+    .kpi-sub {{ font-size: 0.8rem; color: var(--muted); margin-top: 4px; }}
+    .green {{ color: var(--green); }} .yellow {{ color: var(--accent); }} .blue {{ color: var(--blue); }}
+    .grid-2 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 18px; }}
+    .panel {{
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }}
+    .panel h2 {{ margin: 0 0 12px; font-size: 1.05rem; color: var(--text); }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 0.88rem; }}
+    th, td {{ text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }}
+    th {{ color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }}
+    .auth-box {{
+      background: #172554; border: 1px solid #1d4ed8; border-radius: 12px;
+      padding: 14px; margin-bottom: 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    }}
+    .auth-box input {{
+      flex: 1; min-width: 240px; padding: 9px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    }}
+    .status-err {{ color: var(--red); font-size: 0.85rem; margin-bottom: 10px; }}
+    .muted {{ color: var(--muted); }}
+  </style>
+</head>
+<body data-tracker="{safe_tracker}" data-repo="{safe_repo}">
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>📊 Painel Ao Vivo — {safe_site}</h1>
+        <div class="sub">Views (YouTube + TikTok) · Cliques (Cloudflare KV) · Compras Hotmart (Webhook sem IA)</div>
+      </div>
+      <div class="controls">
+        <span id="last-sync" class="pill">Aguardando...</span>
+        <span id="countdown" class="pill">Próxima atualização: 15:00</span>
+        <button class="btn" id="btn-refresh" type="button">Atualizar agora</button>
+        <button class="btn btn-ghost" id="btn-token" type="button">Token</button>
+      </div>
+    </header>
+
+    <div id="auth-box" class="auth-box" style="display:none;">
+      <span>🔐 Cole seu <strong>CLICK_TRACKER_TOKEN</strong> (salvo só no seu navegador, nunca no código):</span>
+      <input id="token-input" type="password" placeholder="CLICK_TRACKER_TOKEN">
+      <button class="btn" id="btn-save-token" type="button">Salvar e Carregar</button>
+    </div>
+    <div id="err-box" class="status-err"></div>
+
+    <section class="kpis">
+      <div class="kpi"><div class="kpi-label">Views YouTube</div><div id="k-yt" class="kpi-val blue">—</div><div id="k-yt-sub" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Views TikTok</div><div id="k-tt" class="kpi-val blue">—</div><div id="k-tt-sub" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Cliques Vitrine</div><div id="k-clicks" class="kpi-val yellow">—</div><div id="k-conv" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Compras Aprovadas</div><div id="k-sales" class="kpi-val green">—</div><div id="k-ref" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Comissão Hotmart</div><div id="k-comm" class="kpi-val green">—</div><div id="k-rev" class="kpi-sub"></div></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="panel">
+        <h2>🏆 Top Cursos / Cliques na Vitrine</h2>
+        <table><thead><tr><th>Curso</th><th>Área</th><th>Cliques</th></tr></thead><tbody id="tb-clicks"></tbody></table>
+      </section>
+      <section class="panel">
+        <h2>💰 Vendas por Rede (src) e Curso (sck)</h2>
+        <table><thead><tr><th>Origem / Curso</th><th>Vendas</th><th>Comissão</th></tr></thead><tbody id="tb-sales"></tbody></table>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="panel">
+        <h2>🎙️ Teste A/B de Voz (YouTube)</h2>
+        <table><thead><tr><th>Voz</th><th>Vídeos</th><th>Views Médias</th><th>Total</th></tr></thead><tbody id="tb-ab"></tbody></table>
+      </section>
+      <section class="panel">
+        <h2>🧾 Últimas Compras Hotmart (Webhook)</h2>
+        <table><thead><tr><th>Data</th><th>Produto</th><th>Status</th><th>Comissão</th></tr></thead><tbody id="tb-recent"></tbody></table>
+      </section>
+    </div>
+  </div>
+
+  <script>
+  (function () {{
+    var REFRESH_SEC = 15 * 60; // 15 minutos
+    var remaining = REFRESH_SEC;
+    var trackerBase = (document.body.dataset.tracker || "").replace(/\\/+$/, "");
+    var repo = document.body.dataset.repo || "fabiomps-tech/concursos-hotmart";
+    var TOKEN_KEY = "vitrine_concursos_tracker_token";
+
+    function brl(v) {{
+      return "R$ " + Number(v || 0).toLocaleString("pt-BR", {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }});
+    }}
+    function num(v) {{
+      return Number(v || 0).toLocaleString("pt-BR");
+    }}
+    function esc(s) {{
+      return String(s || "").replace(/[&<>"]/g, function (c) {{
+        return {{ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }}[c];
+      }});
+    }}
+
+    function getToken() {{ return (localStorage.getItem(TOKEN_KEY) || "").trim(); }}
+
+    function showAuth(show) {{
+      document.getElementById("auth-box").style.display = show ? "flex" : "none";
+    }}
+
+    async function loadAll() {{
+      var errEl = document.getElementById("err-box");
+      errEl.textContent = "";
+      var bust = Date.now();
+      var token = getToken();
+      if (!token && trackerBase) showAuth(true);
+
+      // 1. Views & A/B do repositório público (YouTube + TikTok)
+      try {{
+        var ghUrl = "https://raw.githubusercontent.com/" + repo + "/main/data/metrics_summary.json?t=" + bust;
+        var mResp = await fetch(ghUrl, {{ cache: "no-store" }});
+        if (mResp.ok) {{
+          var m = await mResp.json();
+          document.getElementById("k-yt").textContent = num(m.youtube_total_views || 0);
+          document.getElementById("k-yt-sub").textContent = "Hoje: " + (m.youtube_today || 0) + "/" + (m.youtube_daily_target || 6) + " Shorts";
+          var tt = m.tiktok_views || {{}};
+          document.getElementById("k-tt").textContent = num(tt.total_views || 0);
+          document.getElementById("k-tt-sub").textContent = (tt.videos_count || 0) + " vídeo(s) lido(s)";
+          var ab = m.voice_ab || {{}};
+          var a = ab.A_antonio || {{}};
+          var b = ab.B_francisca || {{}};
+          document.getElementById("tb-ab").innerHTML =
+            "<tr><td>Voz A (Antonio)</td><td>" + num(a.count) + "</td><td>" + num(a.avg_views) + "</td><td>" + num(a.total_views) + "</td></tr>" +
+            "<tr><td>Voz B (Francisca)</td><td>" + num(b.count) + "</td><td>" + num(b.avg_views) + "</td><td>" + num(b.total_views) + "</td></tr>";
+        }}
+      }} catch (e) {{
+        errEl.textContent += "Aviso GitHub metrics: " + e.message + " ";
+      }}
+
+      // 2. Cliques e Compras Hotmart em tempo real do Cloudflare Worker
+      if (trackerBase && token) {{
+        try {{
+          var sResp = await fetch(trackerBase + "/stats?t=" + bust, {{
+            headers: {{ "Authorization": "Bearer " + token }},
+            cache: "no-store"
+          }});
+          if (sResp.status === 401) {{
+            showAuth(true);
+            errEl.textContent = "Token inválido (401). Informe o CLICK_TRACKER_TOKEN correto.";
+            return;
+          }}
+          if (sResp.ok) {{
+            showAuth(false);
+            var s = await sResp.json();
+            var sales = s.sales || {{}};
+            document.getElementById("k-clicks").textContent = num(s.total_clicks || 0);
+            document.getElementById("k-conv").textContent = "Conversão: " + (sales.conversion_rate_pct || 0) + "%";
+            document.getElementById("k-sales").textContent = num(sales.approved_count || 0);
+            document.getElementById("k-ref").textContent = "Reembolsos: " + num(sales.refunded_count || 0);
+            document.getElementById("k-comm").textContent = brl(sales.total_commission || 0);
+            document.getElementById("k-rev").textContent = "Receita: " + brl(sales.total_revenue || 0);
+
+            var topCourses = s.top_courses || [];
+            document.getElementById("tb-clicks").innerHTML = topCourses.length
+              ? topCourses.slice(0, 8).map(function (c) {{
+                  return "<tr><td>" + esc(c.concurso || c.slug) + "</td><td>" + esc(c.area) + "</td><td><strong>" + num(c.total) + "</strong></td></tr>";
+                }}).join("")
+              : "<tr><td colspan='3' class='muted'>Sem cliques registrados ainda.</td></tr>";
+
+            var rows = [];
+            (sales.by_src || []).forEach(function (r) {{
+              rows.push("<tr><td>Rede: <strong>" + esc(r.src) + "</strong></td><td>" + num(r.sales) + "</td><td class='green'>" + brl(r.commission) + "</td></tr>");
+            }});
+            (sales.by_sck || []).forEach(function (r) {{
+              rows.push("<tr><td>Curso: " + esc(r.sck) + "</td><td>" + num(r.sales) + "</td><td class='green'>" + brl(r.commission) + "</td></tr>");
+            }});
+            document.getElementById("tb-sales").innerHTML = rows.length
+              ? rows.join("")
+              : "<tr><td colspan='3' class='muted'>Nenhuma venda recebida pelo webhook ainda.</td></tr>";
+
+            var rec = sales.recent || [];
+            document.getElementById("tb-recent").innerHTML = rec.length
+              ? rec.map(function (r) {{
+                  return "<tr><td>" + esc(r.day) + "</td><td>" + esc(r.product_name) + "</td><td>" + esc(r.status) + "</td><td class='green'>" + brl(r.commission) + "</td></tr>";
+                }}).join("")
+              : "<tr><td colspan='4' class='muted'>Aguardando primeira venda Hotmart...</td></tr>";
+          }}
+        }} catch (e) {{
+          errEl.textContent += "Erro Worker /stats: " + e.message;
+        }}
+      }}
+
+      var now = new Date();
+      document.getElementById("last-sync").textContent = "Atualizado: " + now.toLocaleTimeString("pt-BR");
+      remaining = REFRESH_SEC;
+    }}
+
+    document.getElementById("btn-refresh").addEventListener("click", loadAll);
+    document.getElementById("btn-token").addEventListener("click", function () {{
+      var box = document.getElementById("auth-box");
+      box.style.display = box.style.display === "none" ? "flex" : "none";
+    }});
+    document.getElementById("btn-save-token").addEventListener("click", function () {{
+      var val = document.getElementById("token-input").value.trim();
+      if (val) {{
+        localStorage.setItem(TOKEN_KEY, val);
+        document.getElementById("token-input").value = "";
+        loadAll();
+      }}
+    }});
+
+    setInterval(function () {{
+      remaining -= 1;
+      if (remaining <= 0) {{
+        loadAll();
+        return;
+      }}
+      var mm = String(Math.floor(remaining / 60)).padStart(2, "0");
+      var ss = String(remaining % 60).padStart(2, "0");
+      document.getElementById("countdown").textContent = "Próxima atualização: " + mm + ":" + ss;
+    }}, 1000);
+
+    loadAll();
+  }})();
+  </script>
+</body>
+</html>
+"""
