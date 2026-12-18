@@ -1,0 +1,46 @@
+{
+  "total_clicks": 1,
+  "by_slug": {
+    "inss-1": {
+      "slug": "inss-1",
+      "concurso": "INSS",
+      "area": "Administrativa",
+      "price": 297,
+      "total": 1,
+      "by_day": {
+        "2026-12-18": 1
+      },
+      "last_click_at": "2026-12-18T10:43:30.371Z"
+    }
+  },
+  "top_courses": [
+    {
+      "slug": "inss-1",
+      "concurso": "INSS",
+      "area": "Administrativa",
+      "price": 297,
+      "total": 1,
+      "by_day": {
+        "2026-12-18": 1
+      },
+      "last_click_at": "2026-12-18T10:43:30.371Z"
+    }
+  ],
+  "top_concursos": [
+    {
+      "name": "INSS",
+      "clicks": 1
+    }
+  ],
+  "top_areas": [
+    {
+      "name": "Administrativa",
+      "clicks": 1
+    }
+  ],
+  "by_day": {
+    "2026-12-18": 1
+  },
+  "generated_at": "2026-12-18T10:45:27.812Z",
+  "fetched_at": "2026-12-18T10:45:27.823547+00:00"
+}

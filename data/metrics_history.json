@@ -1,0 +1,20 @@
+[
+  {
+    "date": "2026-12-18",
+    "alerts_count": 0,
+    "youtube_today": 0,
+    "total_clicks": 1,
+    "voice_ab": {
+      "A_antonio": {
+        "count": 0,
+        "total_views": 0,
+        "avg_views": 0.0
+      },
+      "B_francisca": {
+        "count": 0,
+        "total_views": 0,
+        "avg_views": 0.0
+      }
+    }
+  }
+]
