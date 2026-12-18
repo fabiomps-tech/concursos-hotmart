@@ -63,16 +63,16 @@ def test_list_eligible_videos_filters_registered_oversize_and_old(tmp_path: Path
     assert [e["slug"] for e in eligible] == ["inss-1"]
 
 
-def test_next_free_slots_respects_30min_lead_and_occupied(tmp_path: Path):
+def test_next_free_slots_respects_24h_interval_and_30min_lead(tmp_path: Path):
     log_path = tmp_path / "tiktok_studio_log.json"
-    # 11:10 BRT -> 11:30 está a apenas 20 min (<30 min), então deve pular para 13:30!
+    # 11:10 BRT -> 11:30 está a apenas 20 min (<30 min), então o 1º slot elegível é 13:30
     now_brt = datetime(2026, 12, 18, 11, 10, tzinfo=BRT)
-    # Marca 13:30 como já ocupado
+    # Marca 13:30 de hoje como já ocupado -> próximo slot precisa respeitar >= 24h (amanhã >= 13:30)
     registrar("ja-foi", datetime(2026, 12, 18, 13, 30, tzinfo=BRT), log_path=log_path)
 
     slots = next_free_slots(2, log_path=log_path, now_brt=now_brt)
     assert [s.strftime("%Y-%m-%d %H:%M") for s in slots] == [
-        "2026-12-18 16:30",
-        "2026-12-18 18:30",
+        "2026-12-19 13:30",
+        "2026-12-20 13:30",
     ]
     assert len(load_log(log_path)) == 1

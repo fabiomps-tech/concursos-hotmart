@@ -15,7 +15,7 @@ from typing import Any
 import requests
 
 from config import OUTPUT_DIR, TIKTOK_TOKEN_JSON_PATH, is_tiktok_drafts_enabled
-from copywriter import build_social_caption
+from copywriter import build_tiktok_caption, validate_tiktok_caption
 
 TIKTOK_INBOX_INIT_URL = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
 
@@ -24,19 +24,29 @@ def save_tiktok_ready_bundle(
     course: dict[str, Any],
     video_path: Path | str,
     ready_dir: Path | str | None = None,
+    *,
+    post_mode: str = "commercial",
 ) -> dict[str, Any]:
-    """Salva `.mp4` + `.txt` prontos para postagem manual em `output/tiktok_prontos/`."""
+    """Salva `.mp4` + `.txt` orgânico validado para postagem em `output/tiktok_prontos/`."""
     target_dir = Path(ready_dir) if ready_dir else (OUTPUT_DIR / "tiktok_prontos")
     target_dir.mkdir(parents=True, exist_ok=True)
     slug = course["slug"]
     dst_video = target_dir / f"{slug}.mp4"
     dst_txt = target_dir / f"{slug}.txt"
 
-    shutil.copy2(video_path, dst_video)
-    dst_txt.write_text(build_social_caption(course, platform="tiktok"), encoding="utf-8")
+    caption = build_tiktok_caption(course, post_mode=post_mode)
+    violations = validate_tiktok_caption(caption)
+    if violations:
+        raise ValueError(f"Legenda TikTok reprovada antes da exportação: {violations}")
+
+    src_video = Path(video_path).resolve()
+    if src_video != dst_video.resolve():
+        shutil.copy2(src_video, dst_video)
+    dst_txt.write_text(caption, encoding="utf-8")
     return {
         "status": "saved_ready",
         "platform": "tiktok",
+        "post_mode": post_mode,
         "video_path": str(dst_video),
         "caption_path": str(dst_txt),
     }
@@ -49,12 +59,13 @@ def publish_tiktok_draft(
     token_path: Path | str = TIKTOK_TOKEN_JSON_PATH,
     ready_dir: Path | str | None = None,
     drafts_enabled: bool | None = None,
+    post_mode: str = "commercial",
 ) -> dict[str, Any]:
     """Envia rascunho para a caixa de entrada do TikTok via API oficial ou salva em pasta pronta."""
     enabled = is_tiktok_drafts_enabled() if drafts_enabled is None else drafts_enabled
     tok_file = Path(token_path)
     if not enabled or not tok_file.exists():
-        return save_tiktok_ready_bundle(course, video_path, ready_dir=ready_dir)
+        return save_tiktok_ready_bundle(course, video_path, ready_dir=ready_dir, post_mode=post_mode)
 
     try:
         token_data = json.loads(tok_file.read_text(encoding="utf-8"))

@@ -30,9 +30,9 @@ import requests
 from PIL import Image, ImageDraw, ImageFont
 
 from config import OUTPUT_DIR, get_site_url
-from copywriter import build_social_caption
+from copywriter import build_social_caption, build_tiktok_caption, validate_tiktok_caption
 from scraper import strip_accents
-from voice_script import build_voice_script
+from voice_script import build_tiktok_voice_script, build_voice_script
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -567,6 +567,345 @@ def generate_short_video(
         "voice_name": script_info["voice_name"],
         "script": script_info["script"],
         "duration_sec": round(total_duration, 2),
+    }
+
+
+def _is_confirmed_edital_aberto(course: dict[str, Any]) -> bool:
+    """Retorna True somente quando o status real nos dados confirma 'Edital Aberto'."""
+    status_norm = strip_accents(course.get("status_edital", "")).lower().strip()
+    return status_norm == "edital aberto"
+
+
+def _render_tiktok_canvas(
+    course: dict[str, Any],
+    script_info: dict[str, Any],
+    *,
+    show_hook_headline: bool = True,
+) -> Image.Image:
+    """Template visual orgânico 9:16 para TikTok (sem preço, sem Hotmart, sem cara de vitrine).
+
+    - Selo 'EDITAL ABERTO' aparece SOMENTE se confirmado nos dados de entrada.
+    - Capa (0-3s) destaca o gancho de utilidade real específico do concurso/banca.
+    """
+    bg_top, bg_bot, accent, badge_bg, badge_fg = get_palette(course.get("area", ""))
+    canvas = _make_gradient_bg(bg_top, bg_bot)
+    draw = ImageDraw.Draw(canvas)
+
+    font_badge = _find_font(38, bold=True)
+    font_concurso = _find_font(54, bold=True)
+    font_hook = _find_font(62, bold=True)
+    font_meta = _find_font(34, bold=False)
+
+    banca = (course.get("banca") or "").strip()
+    banca_norm = strip_accents(banca).lower()
+    has_banca = bool(banca) and "todas" not in banca_norm and "definir" not in banca_norm
+
+    # Selo superior: nunca crava "EDITAL ABERTO" fixo
+    if _is_confirmed_edital_aberto(course):
+        top_badge = "EDITAL ABERTO"
+    elif has_banca:
+        top_badge = f"DICA DE PROVA · {banca.upper()}"
+    else:
+        top_badge = "ESTRATÉGIA DE ESTUDO"
+
+    _draw_centered_box(draw, top_badge, y_center=175, font=font_badge, fill_bg=badge_bg, fill_fg=badge_fg)
+
+    # Identificação limpa do concurso/banca (sem preço, sem garantia, sem nº na vitrine)
+    header_text = course["concurso"].upper()
+    h_lines = _wrap_text(draw, header_text, font_concurso, WIDTH - 2 * SAFE_X_MARGIN)
+    y_h = 260
+    for ln in h_lines[:2]:
+        bb = draw.textbbox((0, 0), ln, font=font_concurso)
+        draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_h), ln, font=font_concurso, fill=accent)
+        y_h += 68
+
+    sub_meta = f"Banca: {banca}" if has_banca else "Foco em questões e revisão ativa"
+    bb_m = draw.textbbox((0, 0), sub_meta, font=font_meta)
+    draw.text(((WIDTH - (bb_m[2] - bb_m[0])) // 2, y_h + 10), sub_meta, font=font_meta, fill=(203, 213, 225))
+
+    # Painel editorial central (y=440..940): gancho de utilidade na capa / primeiros 3s
+    panel_box = [SAFE_X_MARGIN, 440, WIDTH - SAFE_X_MARGIN, 940]
+    draw.rounded_rectangle(panel_box, radius=32, fill=(17, 26, 46), outline=accent, width=4)
+
+    if show_hook_headline:
+        hook_text = script_info["hook"]
+        hook_lines = _wrap_text(draw, hook_text, font_hook, (WIDTH - 2 * SAFE_X_MARGIN) - 80)
+        total_h = len(hook_lines[:4]) * 78
+        y_k = 440 + max(45, (500 - total_h) // 2)
+        for ln in hook_lines[:4]:
+            bb = draw.textbbox((0, 0), ln, font=font_hook)
+            draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_k), ln, font=font_hook, fill=(248, 250, 252))
+            y_k += 78
+    else:
+        # Durante o bloco 2 (dica), mantém resumo curto do tema no topo para contexto no mudo
+        topic_label = "PONTO DE ATENÇÃO NA PROVA"
+        _draw_centered_box(
+            draw,
+            topic_label,
+            y_center=525,
+            font=_find_font(34, bold=True),
+            fill_bg=(30, 41, 59),
+            fill_fg=accent,
+            pad_x=24,
+            pad_y=12,
+        )
+        tip_lines = _wrap_text(draw, script_info["tip"], _find_font(42, bold=True), (WIDTH - 2 * SAFE_X_MARGIN) - 80)
+        y_t = 605
+        for ln in tip_lines[:4]:
+            bb = draw.textbbox((0, 0), ln, font=_find_font(42, bold=True))
+            draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_t), ln, font=_find_font(42, bold=True), fill=(241, 245, 249))
+            y_t += 62
+
+    # Rodapé editorial discreto (sem "Nº X NA VITRINE", sem URL, sem Hotmart)
+    footer_txt = "@vitrineconcursos  ·  #publi" if script_info["is_commercial"] else "@vitrineconcursos"
+    bb_f = draw.textbbox((0, 0), footer_txt, font=_find_font(30, bold=True))
+    draw.text(((WIDTH - (bb_f[2] - bb_f[0])) // 2, 1805), footer_txt, font=_find_font(30, bold=True), fill=(148, 163, 184))
+
+    return canvas
+
+
+def _draw_tiktok_end_screen(
+    frame_img: Image.Image,
+    script_info: dict[str, Any],
+    accent: tuple[int, int, int],
+    badge_fg: tuple[int, int, int],
+    progress: float,
+) -> Image.Image:
+    """Bloco 3 (últimos 4-5s): pergunta para comentário + menção contextual discreta se comercial."""
+    img = frame_img.copy()
+    draw = ImageDraw.Draw(img)
+    scale = max(0.9, min(1.06, ease_pop_in(min(1.0, progress * 2.5))))
+
+    draw.rounded_rectangle(
+        [SAFE_X_MARGIN, SAFE_Y_TOP, WIDTH - SAFE_X_MARGIN, SAFE_Y_BOTTOM],
+        radius=30,
+        fill=(10, 18, 34),
+        outline=accent,
+        width=5,
+    )
+
+    if script_info["is_commercial"]:
+        f_top = _find_font(int(40 * scale), bold=True)
+        f_mid = _find_font(36, bold=True)
+        f_q = _find_font(34, bold=False)
+
+        _draw_centered_box(
+            draw,
+            "MATERIAL RECOMENDADO NO PERFIL",
+            y_center=1155,
+            font=f_top,
+            fill_bg=accent,
+            fill_fg=badge_fg,
+            pad_x=24,
+            pad_y=12,
+        )
+        c_lines = _wrap_text(draw, script_info["short_course_name"], f_mid, WIDTH - 2 * SAFE_X_MARGIN - 60)
+        y_c = 1230
+        for ln in c_lines[:2]:
+            bb = draw.textbbox((0, 0), ln, font=f_mid)
+            draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_c), ln, font=f_mid, fill=(248, 250, 252))
+            y_c += 48
+        q_txt = "Qual matéria mais trava seu estudo? Comenta aqui!"
+        bb_q = draw.textbbox((0, 0), q_txt, font=f_q)
+        draw.text(((WIDTH - (bb_q[2] - bb_q[0])) // 2, 1365), q_txt, font=f_q, fill=(56, 189, 248))
+    else:
+        f_top = _find_font(int(48 * scale), bold=True)
+        f_q = _find_font(40, bold=True)
+        _draw_centered_box(
+            draw,
+            "COMENTA AQUI EMBAIXO!",
+            y_center=1170,
+            font=f_top,
+            fill_bg=accent,
+            fill_fg=badge_fg,
+            pad_x=28,
+            pad_y=14,
+        )
+        q_lines = _wrap_text(
+            draw,
+            "Qual matéria mais derruba você nessa prova?",
+            f_q,
+            WIDTH - 2 * SAFE_X_MARGIN - 60,
+        )
+        y_q = 1265
+        for ln in q_lines[:2]:
+            bb = draw.textbbox((0, 0), ln, font=f_q)
+            draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_q), ln, font=f_q, fill=(248, 250, 252))
+            y_q += 56
+
+    return img
+
+
+def generate_tiktok_video(
+    course: dict[str, Any],
+    *,
+    output_dir: Path | str | None = None,
+    post_mode: str = "commercial",
+    variant_offset: int = 0,
+    voice_ab: bool | None = None,
+    offline_mock: bool = False,
+) -> dict[str, Any]:
+    """Gera vídeo 9:16 orgânico para TikTok (3 blocos + legendas burn-in + capa sem vitrine)."""
+    out_root = Path(output_dir) if output_dir else (OUTPUT_DIR / "tiktok_prontos")
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    script_info = build_tiktok_voice_script(
+        course,
+        post_mode=post_mode,
+        variant_offset=variant_offset,
+        voice_ab=voice_ab,
+    )
+    caption_text = build_tiktok_caption(course, post_mode=script_info["post_mode"])
+    violations = validate_tiktok_caption(caption_text)
+    if violations:
+        raise ValueError(f"Legenda TikTok bloqueada antes da exportação: {violations}")
+
+    ffmpeg_exe = _get_ffmpeg_exe()
+    slug = course["slug"]
+    video_path = out_root / f"{slug}.mp4"
+    caption_path = out_root / f"{slug}.txt"
+    cover_path = out_root / f"{slug}_cover.png"
+    meta_path = out_root / f"{slug}.meta.json"
+
+    cover_canvas = _render_tiktok_canvas(course, script_info, show_hook_headline=True)
+    body_canvas = _render_tiktok_canvas(course, script_info, show_hook_headline=False)
+    cover_canvas.save(cover_path, format="PNG", optimize=True)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        audio_path = tmp_dir / ("narration.wav" if offline_mock else "narration.mp3")
+        raw_video_path = tmp_dir / "video_silent.mp4"
+
+        if offline_mock:
+            _generate_silent_wav(audio_path, duration=8.0)
+            boundaries: list[dict[str, Any]] = []
+            duration = 8.0
+        else:
+            boundaries = asyncio.run(
+                _synthesize_edge_tts(script_info["script"], script_info["voice_name"], audio_path)
+            )
+            duration = _probe_audio_duration(audio_path, ffmpeg_exe)
+
+        total_duration = duration + 0.7
+        total_frames = max(FPS * 4, int(math.ceil(total_duration * FPS)))
+        hook_end = min(3.0, total_duration * 0.22)
+        end_cta_start = max(hook_end + 1.0, total_duration - 4.2)
+
+        chunks = _build_subtitle_chunks(boundaries, script_info["script"], duration, words_per_chunk=4)
+        _, _, accent, _, badge_fg = get_palette(course.get("area", ""))
+
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        writer = cv2.VideoWriter(str(raw_video_path), fourcc, FPS, (WIDTH, HEIGHT))
+        if not writer.isOpened():
+            raise RuntimeError("Falha ao inicializar VideoWriter OpenCV para TikTok.")
+
+        try:
+            for frame_idx in range(total_frames):
+                t = frame_idx / FPS
+                # Bloco 1 (0-3s): capa editorial com gancho de utilidade; Bloco 2+: corpo com dica
+                frame = cover_canvas.copy() if t <= hook_end else body_canvas.copy()
+                draw = ImageDraw.Draw(frame)
+
+                # Barra de progresso discreta no topo (y=48)
+                bar_w = int((WIDTH - 2 * SAFE_X_MARGIN) * min(1.0, t / total_duration))
+                draw.rounded_rectangle(
+                    [SAFE_X_MARGIN, PROGRESS_BAR_Y, WIDTH - SAFE_X_MARGIN, PROGRESS_BAR_Y + 12],
+                    radius=6,
+                    fill=(51, 65, 85),
+                )
+                if bar_w > 6:
+                    draw.rounded_rectangle(
+                        [SAFE_X_MARGIN, PROGRESS_BAR_Y, SAFE_X_MARGIN + bar_w, PROGRESS_BAR_Y + 12],
+                        radius=6,
+                        fill=accent,
+                    )
+
+                if frame_idx == 0:
+                    # Frame 0 = capa limpa de utilidade (sem preço, sem Hotmart, sem selo vitrine)
+                    pass
+                elif t >= end_cta_start:
+                    # Bloco 3 (últimos 4-5s): CTA sutil + pergunta para comentário
+                    cta_prog = (t - end_cta_start) / max(0.1, total_duration - end_cta_start)
+                    frame = _draw_tiktok_end_screen(frame, script_info, accent, badge_fg, cta_prog)
+                else:
+                    # Legendas sincronizadas burn-in na zona segura vertical do TikTok
+                    active = next((c for c in chunks if c["start"] <= t <= c["end"]), None)
+                    if active:
+                        pop_t = min(1.0, (t - active["start"]) / 0.14)
+                        scale = max(0.9, min(1.05, ease_pop_in(pop_t)))
+                        dyn_font = _find_font(int(54 * scale), bold=True)
+                        lines = _wrap_text(draw, active["text"].upper(), dyn_font, WIDTH - 2 * SAFE_X_MARGIN - 40)
+                        y_sub = SAFE_Y_TOP + 75
+                        for ln in lines[:3]:
+                            _draw_centered_box(
+                                draw,
+                                ln,
+                                y_center=y_sub,
+                                font=dyn_font,
+                                fill_bg=(15, 23, 42),
+                                fill_fg=(250, 204, 21),
+                                pad_x=24,
+                                pad_y=12,
+                                radius=16,
+                            )
+                            y_sub += 90
+
+                bgr = cv2.cvtColor(np.array(frame), cv2.COLOR_RGB2BGR)
+                writer.write(bgr)
+        finally:
+            writer.release()
+
+        cmd = [
+            ffmpeg_exe,
+            "-y",
+            "-i",
+            str(raw_video_path),
+            "-i",
+            str(audio_path),
+            "-vf",
+            "tpad=stop_mode=clone:stop_duration=0.4",
+            "-af",
+            "apad=pad_dur=0.4",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            "-shortest",
+            str(video_path),
+        ]
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"FFmpeg falhou ao gerar vídeo TikTok: {proc.stderr[-600:]}")
+
+    caption_path.write_text(caption_text, encoding="utf-8")
+    meta = {
+        "course_id": course["course_id"],
+        "curso_num": int(course["curso_num"]),
+        "slug": slug,
+        "post_mode": script_info["post_mode"],
+        "is_commercial": script_info["is_commercial"],
+        "voice_variant": script_info["voice_variant"],
+        "voice_name": script_info["voice_name"],
+        "duration_sec": round(total_duration, 2),
+    }
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    return {
+        **meta,
+        "video_path": str(video_path),
+        "caption_path": str(caption_path),
+        "cover_path": str(cover_path),
+        "meta_path": str(meta_path),
+        "script": script_info["script"],
+        "caption": caption_text,
     }
 
 

@@ -7,6 +7,15 @@ on:
         description: "Quantidade máxima de Shorts neste disparo"
         required: false
         default: "2"
+      tiktok_mode:
+        description: "Modo TikTok (auto=2 educativos:1 comercial, educational, commercial)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - educational
+          - commercial
   schedule:
     - cron: "37 11 * * *"
     - cron: "23 16 * * *"
@@ -97,6 +106,7 @@ jobs:
           YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
           MAX_YOUTUBE_PER_DAY: ${{ secrets.MAX_YOUTUBE_PER_DAY }}
           TIKTOK_API_DRAFTS: ${{ secrets.TIKTOK_API_DRAFTS }}
+          TIKTOK_POST_MODE: ${{ github.event.inputs.tiktok_mode || 'auto' }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_VAULT_KEY: ${{ secrets.TIKTOK_VAULT_KEY }}
@@ -118,6 +128,30 @@ jobs:
           fi
 
           python -u main.py --publish-shorts "$LIMIT"
+
+      - name: Validar qualidade das legendas TikTok antes da exportação
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          from copywriter import validate_tiktok_caption
+
+          tt_dir = Path("output/tiktok_prontos")
+          if not tt_dir.exists():
+              print("Nenhum pacote TikTok gerado neste ciclo (cadência 24h ativa).")
+              sys.exit(0)
+
+          failed = []
+          for txt in sorted(tt_dir.glob("*.txt")):
+              violations = validate_tiktok_caption(txt.read_text(encoding="utf-8"))
+              if violations:
+                  failed.append((txt.name, violations))
+          if failed:
+              print("BLOQUEADO — Legendas TikTok com padrões proibidos:", failed)
+              sys.exit(1)
+          print("Validação TikTok OK: zero URLs, t.me, Hotmart ou preços em R$.")
+          PY
 
       - name: Commitar logs e banco na main
         if: steps.guard.outputs.skip != 'true'

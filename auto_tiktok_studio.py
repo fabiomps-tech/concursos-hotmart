@@ -23,6 +23,7 @@ from typing import Any
 
 from browser_local import TIKTOK_UPLOAD_URL, detect_login_or_captcha, open_chrome_for_manual_login, open_tiktok_context
 from config import BASE_DIR, BRT, OUTPUT_DIR, TIKTOK_VIEWS_PATH
+from copywriter import validate_tiktok_caption
 from tiktok_studio import (
     TIKTOK_PRONTOS_DIR,
     TIKTOK_STUDIO_LOG_PATH,
@@ -309,6 +310,16 @@ def _set_schedule_date_and_time(page, target_dt: datetime) -> None:
 def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> dict[str, Any]:
     """Executa o fluxo completo (a..l) no TikTok Studio para 1 vídeo."""
     slug = item["slug"]
+    # Trava de qualidade antes de publicar: bloqueia se houver URL, t.me, Hotmart ou R$
+    violations = validate_tiktok_caption(item.get("caption", ""))
+    if violations:
+        return {
+            "status": "blocked_caption_quality",
+            "slug": slug,
+            "violations": violations,
+            "error": f"Legenda bloqueada pela trava de qualidade TikTok: {violations}",
+        }
+
     stage = "01_open_upload"
     try:
         # a) Abrir upload e aguardar até 5s verificando redirecionamento /login ou input[type="file"]
@@ -373,21 +384,24 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> di
         )
         page.wait_for_timeout(500)
 
-        # f) Marcações adequadas ao projeto (narração edge-tts = IA + divulgação #publi afiliado)
+        # f) Marcações adequadas ao tipo de vídeo:
+        # - "Conteúdo gerado por IA" sempre (narração edge-tts)
+        # - "Divulgue o conteúdo da publicação" -> "Conteúdo de marca" SOMENTE se comercial
         stage = "06_disclosures"
         _toggle_switch_near_label(page, r"Conte[úu]do gerado por IA|AI-generated content")
         page.wait_for_timeout(300)
-        if _toggle_switch_near_label(page, r"Divulgue o conte[úu]do|Disclose video content"):
-            page.wait_for_timeout(400)
-            _click_first_visible(
-                page,
-                (
-                    "label:has-text('Conteúdo de marca')",
-                    "span:has-text('Conteúdo de marca')",
-                    "label:has-text('Branded content')",
-                ),
-                timeout_ms=2500,
-            )
+        if item.get("is_commercial", True):
+            if _toggle_switch_near_label(page, r"Divulgue o conte[úu]do|Disclose video content"):
+                page.wait_for_timeout(400)
+                _click_first_visible(
+                    page,
+                    (
+                        "label:has-text('Conteúdo de marca')",
+                        "span:has-text('Conteúdo de marca')",
+                        "label:has-text('Branded content')",
+                    ),
+                    timeout_ms=2500,
+                )
 
         # g) Em "Quando publicar", clicar em "Programar" (fallback: "Agendar" / "Schedule")
         stage = "07_select_schedule"
@@ -469,7 +483,12 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> di
             raise RuntimeError("Tempo esgotado aguardando confirmação de agendamento ou /content.")
 
         # Só registra no log após confirmação real!
-        entry = registrar(slug, target_dt, video_path=item["video_path"])
+        entry = registrar(
+            slug,
+            target_dt,
+            video_path=item["video_path"],
+            post_mode=item.get("post_mode", "commercial"),
+        )
         return {"status": "scheduled", **entry}
 
     except Exception as exc:
@@ -487,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Automação local Playwright para agendamento no TikTok Studio.")
     parser.add_argument("--login", action="store_true", help="Abre Chrome normal no perfil dedicado para login manual.")
     parser.add_argument("--dry-run", action="store_true", help="Apenas lista vídeos elegíveis e horários sem abrir navegador.")
-    parser.add_argument("--max", type=int, default=4, dest="max_videos", help="Máximo de vídeos por execução (padrão: 4).")
+    parser.add_argument("--max", type=int, default=1, dest="max_videos", help="Máximo de vídeos por execução (padrão: 1 / cadência 24h).")
     parser.add_argument("--headless", action="store_true", help="Executa navegador oculto (padrão: janela visível).")
     parser.add_argument("--fetch-media", action="store_true", help="Baixa tiktok_prontos/ da branch origin/media antes.")
     parser.add_argument("--collect-views", action="store_true", help="Coleta visualizações do TikTok Studio em data/tiktok_views.json.")

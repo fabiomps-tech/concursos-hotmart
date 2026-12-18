@@ -15,6 +15,7 @@ Regras:
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -33,12 +34,13 @@ from config import (
 )
 from database import Database
 from instagram_client import publish_reel_to_instagram
-from media_generator import generate_short_video, render_course_card_png
+from media_generator import generate_short_video, generate_tiktok_video, render_course_card_png
 from scraper import load_queue, title_fingerprint
 from site_builder import build_site
 from telegram_client import post_course_to_telegram
 from bluesky_client import post_course_to_bluesky
 from tiktok_client import publish_tiktok_draft
+from tiktok_studio import can_generate_tiktok_now, choose_next_post_mode, record_tiktok_generation
 from youtube_client import (
     is_youtube_paused,
     load_social_log,
@@ -338,7 +340,28 @@ def run_publish_shorts(
                 results.append({"course_id": course["course_id"], "media": media, "youtube": yt_res})
                 break
 
-        tt_res = publish_tiktok_draft(course, media["video_path"], ready_dir=Path(output_dir) / "tiktok_prontos")
+        # TikTok orgânico: respeita intervalo mínimo de 24h e proporção 2 educativos : 1 comercial
+        tt_res: dict[str, Any]
+        if can_generate_tiktok_now():
+            tt_mode = choose_next_post_mode(requested_mode=os.getenv("TIKTOK_POST_MODE", "auto"))
+            tt_media = generate_tiktok_video(
+                course,
+                output_dir=Path(output_dir) / "tiktok_prontos",
+                post_mode=tt_mode,
+                variant_offset=variant_offset,
+                offline_mock=offline_mock,
+            )
+            tt_res = publish_tiktok_draft(
+                course,
+                tt_media["video_path"],
+                ready_dir=Path(output_dir) / "tiktok_prontos",
+                post_mode=tt_mode,
+            )
+            tt_res["cover_path"] = tt_media["cover_path"]
+            record_tiktok_generation(course["slug"], tt_mode)
+        else:
+            tt_res = {"status": "skipped_cadence_24h", "platform": "tiktok"}
+
         ig_res = publish_reel_to_instagram(
             course,
             media["video_path"],

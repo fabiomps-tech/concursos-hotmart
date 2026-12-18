@@ -208,3 +208,144 @@ def build_voice_script(
         "voice_variant": variant,
         "voice_name": voice_name,
     }
+
+
+# ---------------------------------------------------------------------------
+# Roteiro orgânico em 3 blocos para TikTok (retenção, zero cara de anúncio)
+# Bloco 1 (0-3s): Gancho de utilidade específico do concurso/banca
+# Bloco 2 (3-18s): Dica/conteúdo objetivo acionável para a prova
+# Bloco 3 (últimos 4-5s): CTA sutil (se comercial) + pergunta para comentário
+# ---------------------------------------------------------------------------
+
+BANCA_TIPS = {
+    "cebraspe": (
+        "Na banca Cebraspe, uma errada anula uma certa. "
+        "Treine marcar em branco quando ficar em dúvida real e revise os enunciados clássicos das últimas provas."
+    ),
+    "fgv": (
+        "Na FGV, o segredo é interpretar casos práticos longos sem perder tempo. "
+        "Resolva baterias diárias da própria banca e anote os termos que mais se repetem nas pegadinhas."
+    ),
+    "fcc": (
+        "Na banca FCC, letra seca da lei e questões recentes têm peso alto. "
+        "Faça revisões curtas por tópico e priorize exercícios comentados dos últimos três anos."
+    ),
+    "cesgranrio": (
+        "Na Cesgranrio, as questões são diretas, mas cobram atenção aos detalhes de cálculo e leitura. "
+        "Monte um caderno de erros por assunto e refaça as questões que você errou toda semana."
+    ),
+}
+
+AREA_TIPS = {
+    "policial": (
+        "Em concursos policiais, legislação penal e processual derrubam muitos candidatos por falta de revisão. "
+        "Intercale leitura seca da lei com questões comentadas todos os dias."
+    ),
+    "bancaria": (
+        "Em concursos bancários, matemática e conhecimentos bancários definem a classificação. "
+        "Resolva pelo menos quinze questões por sessão e cronometre seu tempo de prova."
+    ),
+    "tribunais": (
+        "Em tribunais, legislação interna e direito costumam concentrar a maior parte dos pontos. "
+        "Revise os artigos mais cobrados em ciclos curtos e treine questões no formato exato da banca."
+    ),
+    "fiscal & controle": (
+        "Na área fiscal, tentar estudar tudo sem prioridade atrasa o avanço no edital. "
+        "Foque nos tópicos de maior peso e valide cada capítulo com baterias de questões comentadas."
+    ),
+    "educacao": (
+        "Em concursos de educação, conhecimentos pedagógicos e LDB aparecem em quase todas as provas. "
+        "Use mapas mentais para revisão rápida e pratique questões de autores clássicos."
+    ),
+    "assinaturas & base": (
+        "Português e redação são matérias base que decidem vaga em praticamente qualquer concurso. "
+        "Treine interpretação e escrita semanalmente em vez de deixar só para a reta final do edital."
+    ),
+}
+
+
+def _guard_tiktok_script(text: str) -> str:
+    """Remove URLs, t.me, Hotmart, valores em R$ e expressões proibidas da narração TikTok."""
+    cleaned = _guard_video_text(text)
+    cleaned = re.sub(r"https?://\S+", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\bhotmart\b", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"R\$\s*[\d.,]+", "", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _tiktok_utility_hook(course: dict[str, Any], variant_offset: int = 0) -> str:
+    concurso = course["concurso"]
+    banca = (course.get("banca") or "").strip()
+    banca_norm = strip_accents(banca).lower()
+    has_banca = bool(banca) and "todas" not in banca_norm and "definir" not in banca_norm
+
+    if has_banca:
+        hooks = [
+            f"O erro que mais derruba candidatos na banca {banca}!",
+            f"Vai fazer {concurso}? Cuidado com isso na banca {banca}!",
+            f"O que mais cai na {banca} para {concurso}!",
+        ]
+    else:
+        hooks = [
+            f"O erro que mais trava quem estuda para {concurso}!",
+            f"Como destravar seus estudos para {concurso}!",
+            f"Ponto de atenção para quem vai prestar {concurso}!",
+        ]
+    idx = (_stable_index(f"tt_hook:{course['course_id']}", len(hooks)) + variant_offset) % len(hooks)
+    return hooks[idx]
+
+
+def _tiktok_objective_tip(course: dict[str, Any]) -> str:
+    banca_norm = strip_accents(course.get("banca", "")).lower()
+    for b_key, tip in BANCA_TIPS.items():
+        if b_key in banca_norm:
+            return tip
+    area_norm = strip_accents(course.get("area", "")).lower()
+    return AREA_TIPS.get(
+        area_norm,
+        "Evite acumular teoria sem prática: estude um bloco curto, resolva questões da banca e revise seus erros no dia seguinte.",
+    )
+
+
+def build_tiktok_voice_script(
+    course: dict[str, Any],
+    *,
+    post_mode: str = "commercial",
+    variant_offset: int = 0,
+    voice_ab: bool | None = None,
+) -> dict[str, Any]:
+    """Monta roteiro orgânico em 3 blocos para TikTok (sem preço, sem Hotmart, sem vitrine)."""
+    is_commercial = post_mode != "educational"
+    hook = _guard_tiktok_script(_tiktok_utility_hook(course, variant_offset=variant_offset))
+    tip = _guard_tiktok_script(_tiktok_objective_tip(course))
+
+    concurso = course["concurso"]
+    short_course_name = course["title"].split("—")[0].split("-")[0].strip()
+
+    if is_commercial:
+        cta_question = _guard_tiktok_script(
+            f"Se quiser seguir um estudo organizado como o {short_course_name}, "
+            f"deixei o material recomendado no meu perfil. "
+            f"Qual matéria mais trava você em {concurso}? Comenta aqui!"
+        )
+    else:
+        cta_question = _guard_tiktok_script(
+            f"Me conta nos comentários: qual matéria mais derruba você nos estudos para {concurso}?"
+        )
+
+    full_script = " ".join(p for p in (hook, tip, cta_question) if p)
+    variant, voice_name = select_voice(course["course_id"], voice_ab=voice_ab)
+
+    return {
+        "course_id": course["course_id"],
+        "curso_num": int(course["curso_num"]),
+        "post_mode": "commercial" if is_commercial else "educational",
+        "is_commercial": is_commercial,
+        "hook": hook,
+        "tip": tip,
+        "cta_question": cta_question,
+        "short_course_name": short_course_name,
+        "script": full_script,
+        "voice_variant": variant,
+        "voice_name": voice_name,
+    }

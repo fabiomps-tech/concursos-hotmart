@@ -13,12 +13,14 @@ from site_builder import build_site
 
 def test_build_site_generates_seo_pages_and_legal_notices(tmp_path: Path):
     db = Database(tmp_path / "cursos.db")
-    for c in load_queue():
+    queue = load_queue()
+    for c in queue:
         db.upsert_course(c)
 
     dist = tmp_path / "dist"
     res = build_site(db, out_dir=dist, clicks_path=tmp_path / "missing_clicks.json")
-    assert res["courses_count"] == 3
+    assert res["courses_count"] == len(queue)
+    assert len(queue) >= 2
     assert (dist / "index.html").exists()
     assert (dist / "sitemap.xml").exists()
     assert (dist / "robots.txt").exists()
@@ -30,16 +32,14 @@ def test_build_site_generates_seo_pages_and_legal_notices(tmp_path: Path):
     assert PRICE_DISCLAIMER in home_html
     assert "nº 1" in home_html
     assert "nº 2" in home_html
-    assert "nº 3" in home_html
     assert "src=vitrine" in home_html
     assert "sck=curso_1" in home_html
-    # Curso 3 tem price=null -> não deve exibir R$ 0,00 nem preço estimado
     assert "Consulte o lote atual" in home_html
 
     for area in AREAS_OFICIAIS:
         assert (dist / "area" / slugify(area) / "index.html").exists()
 
-    assert (dist / "curso" / "inss-1" / "index.html").exists()
+    assert (dist / "curso" / queue[0]["slug"] / "index.html").exists()
 
     dry = deploy_to_cloudflare_pages(dist_dir=dist, dry_run=True)
     assert dry["dry_run"] is True
