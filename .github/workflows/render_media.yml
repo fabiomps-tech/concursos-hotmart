@@ -46,6 +46,7 @@ jobs:
           fi
 
           if [ "${{ github.event_name }}" = "schedule" ]; then
+            set +e
             python - <<'PY'
           import json, sys
           from datetime import datetime, timedelta, timezone
@@ -66,9 +67,13 @@ jobs:
                           pass
           PY
             code=$?
+            set -e
             if [ "$code" -eq 42 ]; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
+            fi
+            if [ "$code" -ne 0 ]; then
+              exit "$code"
             fi
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
