@@ -66,11 +66,11 @@ python conferir_precos.py confirmar curso_1
 
 ## Checklist de Entrega
 
-- [x] Repositório configurado com `.env.example` e zero segredos no código
-- [x] Suíte `pytest` 100% verde
-- [ ] Vitrine no Cloudflare Pages com busca por `nº N`, filtro por área, aviso de afiliado, Privacidade e Termos *(build local validado; aguardando secrets Cloudflare para deploy em produção)*
-- [ ] Worker de cliques (`POST /track` e `GET /stats`) validado *(código pronto em `workers/click-tracker/worker.js`; aguardando deploy Wrangler)*
-- [ ] Primeiro Short renderizado e publicado no canal certo com trava `YT_CHANNEL_ID` *(renderização 9:16 real validada localmente; aguardando secrets YouTube)*
-- [x] Registro de publicados impedindo duplicatas no segundo disparo *(validado em `pytest`)*
-- [ ] Despertador `cron-job.org` → `tick.yml` testado (HTTP 204) *(workflow pronto; aguardando configuração do cron)*
-- [ ] Primeiro relatório diário aberto como Issue no GitHub *(geração + alarme de fila parada validados em `pytest`; aguardando execução no repositório remoto)*
+- [x] Repositório configurado com `.env.example` e zero segredos no código (`fabiomps-tech/concursos-hotmart`)
+- [x] Suíte `pytest` 100% verde (25/25 testes)
+- [x] Vitrine no Cloudflare Pages com busca por `nº N`, filtro por área, aviso de afiliado, Privacidade e Termos (`https://vitrine-concursos.pages.dev`)
+- [x] Worker de cliques (`POST /track` e `GET /stats`) validado ao vivo (`https://vitrine-concursos-click-tracker.billowy-countess-533.workers.dev`)
+- [x] Primeiro Short renderizado e publicado no canal certo com trava `YT_CHANNEL_ID` (`https://www.youtube.com/shorts/5X0p-Ifitu0`)
+- [x] Registro de publicados impedindo duplicatas no segundo disparo (`data/social_log.json` + branch órfã `media`)
+- [x] Despertador `cron-job.org` → `tick.yml` testado (`HTTP 204 No Content`)
+- [x] Primeiro relatório diário aberto como Issue no GitHub (Issue #2)
