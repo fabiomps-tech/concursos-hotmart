@@ -88,5 +88,35 @@
     "scheduled_for": "2026-12-18T21:30:00-03:00",
     "uploaded_at": "2026-12-18T16:07:05.520656+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_9",
+    "curso_num": 9,
+    "concurso": "Magistério / Educação",
+    "title": "Conhecimentos Pedagógicos em Mapas Mentais para Concursos Públicos",
+    "hotmart_code": "r109047517u",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "ALU3dnGJ_rE",
+    "remote_url": "https://www.youtube.com/shorts/ALU3dnGJ_rE",
+    "voice_variant": "A",
+    "scheduled_for": "2026-12-19T11:30:00-03:00",
+    "uploaded_at": "2026-12-19T11:06:47.380484+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_8",
+    "curso_num": 8,
+    "concurso": "CNU — AFT",
+    "title": "CNU Bloco 4 (AFT) — Eixo Temático 5: Legislação Comentada + Questões Inéditas",
+    "hotmart_code": "g109047507f",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "ApCSstjNnFA",
+    "remote_url": "https://www.youtube.com/shorts/ApCSstjNnFA",
+    "voice_variant": "A",
+    "scheduled_for": "2026-12-19T13:30:00-03:00",
+    "uploaded_at": "2026-12-19T11:07:15.837809+00:00",
+    "cancelled": false
   }
 ]
