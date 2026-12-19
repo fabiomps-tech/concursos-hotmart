@@ -118,5 +118,35 @@
     "scheduled_for": "2026-12-19T13:30:00-03:00",
     "uploaded_at": "2026-12-19T11:07:15.837809+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_7",
+    "curso_num": 7,
+    "concurso": "Português Completo",
+    "title": "Curso de Português Completo para Concursos e Vestibulares",
+    "hotmart_code": "k109047491k",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "OJnRk85jvWg",
+    "remote_url": "https://www.youtube.com/shorts/OJnRk85jvWg",
+    "voice_variant": "B",
+    "scheduled_for": "2026-12-19T16:30:00-03:00",
+    "uploaded_at": "2026-12-19T16:03:11.934694+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_6",
+    "curso_num": 6,
+    "concurso": "TJSC",
+    "title": "Legislação Interna TJSC — 700 Questões Inéditas",
+    "hotmart_code": "i109047457f",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "5MjV1a0P9fs",
+    "remote_url": "https://www.youtube.com/shorts/5MjV1a0P9fs",
+    "voice_variant": "B",
+    "scheduled_for": "2026-12-19T18:30:00-03:00",
+    "uploaded_at": "2026-12-19T16:03:31.861190+00:00",
+    "cancelled": false
   }
 ]
