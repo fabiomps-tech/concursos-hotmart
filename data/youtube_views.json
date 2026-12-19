@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T16:02:02.681040+00:00",
+  "updated_at": "2026-12-19T10:05:41.982084+00:00",
   "videos": [
     {
       "course_id": "curso_2",
@@ -9,7 +9,7 @@
       "scheduled_for": "2026-12-18T11:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 2,
+      "views": 14,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -20,12 +20,12 @@
       "video_id": "MiVRWCKEQAg",
       "voice_variant": "A",
       "scheduled_for": "2026-12-18T13:30:00-03:00",
-      "is_due": false,
-      "is_public": false,
-      "views": 0,
+      "is_due": true,
+      "is_public": true,
+      "views": 42,
       "likes": 0,
       "comments": 0,
-      "privacy": "private"
+      "privacy": "public"
     },
     {
       "course_id": "curso_5",
@@ -33,12 +33,12 @@
       "video_id": "999EMtM3oHU",
       "voice_variant": "A",
       "scheduled_for": "2026-12-18T16:30:00-03:00",
-      "is_due": false,
-      "is_public": false,
+      "is_due": true,
+      "is_public": true,
       "views": 0,
       "likes": 0,
       "comments": 0,
-      "privacy": "private"
+      "privacy": "public"
     },
     {
       "course_id": "curso_4",
@@ -46,12 +46,12 @@
       "video_id": "UhewnMN_VNE",
       "voice_variant": "A",
       "scheduled_for": "2026-12-18T18:30:00-03:00",
-      "is_due": false,
-      "is_public": false,
+      "is_due": true,
+      "is_public": true,
       "views": 0,
       "likes": 0,
       "comments": 0,
-      "privacy": "private"
+      "privacy": "public"
     },
     {
       "course_id": "curso_3",
@@ -59,12 +59,25 @@
       "video_id": "BnGgzyAdSrI",
       "voice_variant": "A",
       "scheduled_for": "2026-12-18T20:00:00-03:00",
-      "is_due": false,
-      "is_public": false,
+      "is_due": true,
+      "is_public": true,
       "views": 0,
       "likes": 0,
       "comments": 0,
-      "privacy": "private"
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_10",
+      "curso_num": 10,
+      "video_id": "6c0Ey7RWhWQ",
+      "voice_variant": "B",
+      "scheduled_for": "2026-12-18T21:30:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 55,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
     }
   ]
 }
