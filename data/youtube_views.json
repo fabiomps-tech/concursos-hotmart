@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20T10:05:38.815526+00:00",
+  "updated_at": "2026-12-20T15:30:33.465488+00:00",
   "videos": [
     {
       "course_id": "curso_2",
@@ -35,7 +35,7 @@
       "scheduled_for": "2026-12-18T16:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 9,
+      "views": 17,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -48,7 +48,7 @@
       "scheduled_for": "2026-12-18T18:30:00-03:00",
       "is_due": true,
       "is_public": false,
-      "views": 12,
+      "views": 13,
       "likes": 0,
       "comments": 0,
       "privacy": "private"
@@ -61,7 +61,7 @@
       "scheduled_for": "2026-12-18T20:00:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 19,
+      "views": 33,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -87,7 +87,7 @@
       "scheduled_for": "2026-12-19T11:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 10,
+      "views": 11,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -113,8 +113,8 @@
       "scheduled_for": "2026-12-19T16:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 1,
-      "likes": 0,
+      "views": 7,
+      "likes": 2,
       "comments": 0,
       "privacy": "public"
     },
@@ -126,8 +126,8 @@
       "scheduled_for": "2026-12-19T18:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 13,
-      "likes": 0,
+      "views": 21,
+      "likes": 1,
       "comments": 0,
       "privacy": "public"
     }
