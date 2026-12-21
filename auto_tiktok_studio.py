@@ -660,6 +660,19 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime, *, pu
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+    def _safe_print_json(payload: dict[str, Any]) -> None:
+        try:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        except UnicodeEncodeError:
+            print(json.dumps(payload, ensure_ascii=True, indent=2))
+
     parser = argparse.ArgumentParser(description="Automação local Playwright para agendamento no TikTok Studio.")
     parser.add_argument("--login", action="store_true", help="Abre Chrome normal no perfil dedicado para login manual.")
     parser.add_argument("--dry-run", action="store_true", help="Apenas lista vídeos elegíveis e horários sem abrir navegador.")
@@ -693,11 +706,11 @@ def main(argv: list[str] | None = None) -> int:
     ]
 
     if args.dry_run:
-        print(json.dumps({"dry_run": True, "eligible_count": len(plan), "plan": plan}, ensure_ascii=False, indent=2))
+        _safe_print_json({"dry_run": True, "eligible_count": len(plan), "plan": plan})
         return 0
 
     if not eligible and not args.collect_views:
-        print(json.dumps({"status": "no_eligible_videos", "scheduled": []}, ensure_ascii=False, indent=2))
+        _safe_print_json({"status": "no_eligible_videos", "scheduled": []})
         return 0
 
     results: list[dict[str, Any]] = []
@@ -715,7 +728,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.push and (any(r.get("status") in {"scheduled", "published"} for r in results) or views_res is not None):
         push_log_to_main()
 
-    print(json.dumps({"results": results, "tiktok_views": views_res}, ensure_ascii=False, indent=2))
+    _safe_print_json({"results": results, "tiktok_views": views_res})
     has_failure = any(r.get("status") in {"error", "blocked"} for r in results)
     return 1 if has_failure else 0
 
