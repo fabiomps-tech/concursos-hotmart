@@ -1,11 +1,16 @@
 {
-  "total_generated": 1,
-  "last_generated_at": "2026-12-19T11:06:59.969700+00:00",
+  "total_generated": 2,
+  "last_generated_at": "2026-12-21T05:35:52.593078+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
       "post_mode": "educational",
       "generated_at": "2026-12-19T11:06:59.969700+00:00"
+    },
+    {
+      "slug": "prf-13",
+      "post_mode": "educational",
+      "generated_at": "2026-12-21T05:35:52.593078+00:00"
     }
   ]
 }
