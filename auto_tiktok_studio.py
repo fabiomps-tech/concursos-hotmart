@@ -206,47 +206,101 @@ def fetch_media_from_branch() -> None:
 
 
 def push_log_to_main() -> None:
-    """Commita e envia `data/tiktok_studio_log.json` e `data/tiktok_views.json` para `origin/main`."""
-    files = [p for p in ("data/tiktok_studio_log.json", "data/tiktok_views.json") if (BASE_DIR / p).exists()]
+    """Commita e envia SOMENTE os logs do TikTok Studio para `origin/main`."""
+    import os
+    import tempfile
+
+    allowed_files = ("data/tiktok_studio_log.json", "data/tiktok_views.json")
+    files = [p for p in allowed_files if (BASE_DIR / p).exists()]
     if not files:
         return
 
-    # Auto-recuperacao de conflito binario em data/cursos.db ou rebase travado antes de commitar
-    if (BASE_DIR / ".git" / "rebase-merge").exists() or (BASE_DIR / ".git" / "rebase-apply").exists():
-        subprocess.run(["git", "rebase", "--abort"], cwd=str(BASE_DIR), check=False)
+    git_env = {**os.environ, "GIT_PAGER": "cat", "GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}
+    git_base = ["git", "-c", "core.fscache=false", "-c", "core.trustctime=false"]
 
-    subprocess.run(["git", "fetch", "origin", "main"], cwd=str(BASE_DIR), check=False)
-    unmerged = subprocess.run(
-        ["git", "diff", "--name-only", "--diff-filter=U"],
-        cwd=str(BASE_DIR),
-        capture_output=True,
-        text=True,
-    )
-    if "data/cursos.db" in (unmerged.stdout or "").splitlines():
-        subprocess.run(["git", "checkout", "origin/main", "--", "data/cursos.db"], cwd=str(BASE_DIR), check=False)
-        subprocess.run(["git", "reset", "-q", "HEAD", "--", "data/cursos.db"], cwd=str(BASE_DIR), check=False)
-    else:
-        db_dirty = subprocess.run(["git", "diff", "--quiet", "--", "data/cursos.db"], cwd=str(BASE_DIR))
-        if db_dirty.returncode != 0:
-            subprocess.run(["git", "checkout", "origin/main", "--", "data/cursos.db"], cwd=str(BASE_DIR), check=False)
-
-    # Inclui tambem correcoes locais sincronizadas via Drive caso existam
-    for extra in ("auto_tiktok_studio.py", "tiktok_studio.py", "agent.py", "media_generator.py", "voice_script.py", "data/cursos_fila.json"):
-        if (BASE_DIR / extra).exists():
-            extra_dirty = subprocess.run(["git", "diff", "--quiet", "--", extra], cwd=str(BASE_DIR))
-            if extra_dirty.returncode != 0:
-                files.append(extra)
-
-    subprocess.run(["git", "add", *files], cwd=str(BASE_DIR), check=True)
-    diff = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(BASE_DIR))
-    if diff.returncode != 0:
-        subprocess.run(
-            ["git", "commit", "-m", "chore: registra agendamentos e views TikTok Studio [skip ci]"],
+    def _run_git(*args: str, check: bool = False, capture: bool = False) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [*git_base, *args],
             cwd=str(BASE_DIR),
+            env=git_env,
+            check=check,
+            capture_output=capture,
+            text=True,
+        )
+
+    def _abort_in_progress() -> None:
+        if (BASE_DIR / ".git" / "rebase-merge").exists() or (BASE_DIR / ".git" / "rebase-apply").exists():
+            _run_git("rebase", "--abort")
+        if (BASE_DIR / ".git" / "MERGE_HEAD").exists():
+            _run_git("merge", "--abort")
+
+    # 1. Limpa eventual rebase/merge travado e atualiza cache do indice (Google Drive G:)
+    _abort_in_progress()
+    _run_git("update-index", "-q", "--refresh")
+    _run_git("fetch", "origin", "main")
+
+    # 2. Nunca herda arquivos soltos na staging area nem commita data/cursos.db ou .py
+    _run_git("reset", "-q", "HEAD")
+
+    db_path = "data/cursos.db"
+    if (BASE_DIR / db_path).exists():
+        unmerged = _run_git("diff", "--name-only", "--diff-filter=U", capture=True)
+        if db_path in (unmerged.stdout or "").splitlines():
+            _run_git("checkout", "HEAD", "--", db_path)
+            _run_git("reset", "-q", "HEAD", "--", db_path)
+        else:
+            db_dirty = _run_git("diff", "--quiet", "--", db_path)
+            if db_dirty.returncode != 0:
+                _run_git("checkout", "HEAD", "--", db_path)
+
+    # 3. Evita erro de untracked overwrite em data/tiktok_render_state.json caso exista em origin/main
+    render_state = "data/tiktok_render_state.json"
+    render_full = BASE_DIR / render_state
+    if render_full.exists():
+        is_tracked = _run_git("ls-files", "--error-unmatch", render_state, capture=True).returncode == 0
+        if not is_tracked:
+            in_remote = _run_git("cat-file", "-e", f"origin/main:{render_state}", capture=True).returncode == 0
+            if in_remote:
+                try:
+                    backup = Path(tempfile.gettempdir()) / f"tiktok_render_state_bak_{int(time.time())}.json"
+                    backup.write_bytes(render_full.read_bytes())
+                except Exception:
+                    pass
+                render_full.unlink(missing_ok=True)
+
+    # 4. Faz stage e commit ESTRITAMENTE dos arquivos permitidos
+    _run_git("add", "--", *files, check=True)
+    staged_res = _run_git("diff", "--cached", "--name-only", capture=True)
+    staged_files = [line.strip() for line in (staged_res.stdout or "").splitlines() if line.strip()]
+    for extra in staged_files:
+        if extra not in allowed_files:
+            _run_git("reset", "-q", "HEAD", "--", extra)
+
+    diff = _run_git("diff", "--cached", "--quiet")
+    if diff.returncode != 0:
+        _run_git(
+            "commit",
+            "-m",
+            "chore: registra agendamentos e views TikTok Studio [skip ci]",
             check=True,
         )
-        subprocess.run(["git", "pull", "--rebase", "--autostash", "origin", "main"], cwd=str(BASE_DIR), check=True)
-        subprocess.run(["git", "push", "origin", "main"], cwd=str(BASE_DIR), check=True)
+
+    # 5. Sincroniza com origin/main e envia (com 1 retentativa em caso de push concorrente do Actions)
+    for attempt in range(2):
+        _run_git("update-index", "-q", "--refresh")
+        pull = _run_git("pull", "--rebase", "--autostash", "origin", "main")
+        if pull.returncode != 0:
+            _abort_in_progress()
+            raise subprocess.CalledProcessError(pull.returncode, pull.args)
+
+        push = _run_git("push", "origin", "main")
+        if push.returncode == 0:
+            return
+        if attempt == 0:
+            time.sleep(2)
+            _run_git("fetch", "origin", "main")
+            continue
+        raise subprocess.CalledProcessError(push.returncode, push.args)
 
 
 def _dismiss_popups(page) -> None:
