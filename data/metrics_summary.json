@@ -1,25 +1,25 @@
 {
-  "generated_at": "2026-12-21T10:06:01.985189+00:00",
+  "generated_at": "2026-12-21T19:38:53.601743+00:00",
   "courses_in_vitrine": 13,
-  "youtube_today": 2,
+  "youtube_today": 3,
   "youtube_daily_target": 6,
-  "youtube_total_views": 309,
+  "youtube_total_views": 337,
   "voice_ab": {
     "A_antonio": {
-      "count": 8,
-      "total_views": 196,
-      "avg_views": 24.5
+      "count": 9,
+      "total_views": 199,
+      "avg_views": 22.11
     },
     "B_francisca": {
       "count": 4,
-      "total_views": 113,
-      "avg_views": 28.25
+      "total_views": 138,
+      "avg_views": 34.5
     }
   },
   "tiktok_views": {
-    "videos_count": 0,
-    "total_views": 0,
-    "updated_at": "2026-12-18T18:30:19.049313-03:00"
+    "videos_count": 5,
+    "total_views": 235,
+    "updated_at": "2026-12-21T15:30:32.389216-03:00"
   },
   "vitrine_clicks": {
     "total": 1,
@@ -46,5 +46,5 @@
     "by_sck": []
   },
   "top_telegram_searches": [],
-  "last_site_build": "2026-12-21T06:05:41.212789-03:00"
+  "last_site_build": "2026-12-21T15:05:43.963227-03:00"
 }
