@@ -284,25 +284,41 @@ async def _synthesize_edge_tts(
     text: str,
     voice: str,
     audio_path: Path,
+    rate: str = "+12%",
 ) -> list[dict[str, Any]]:
-    """Sintetiza narração com `edge-tts` e captura `WordBoundary` para legendas sincronizadas."""
+    """Sintetiza narração com `edge-tts` (ritmo dinâmico +12% e fallback seguro) capturando `WordBoundary`."""
     import edge_tts
 
-    communicate = edge_tts.Communicate(text=text, voice=voice, boundary="WordBoundary")
-    boundaries: list[dict[str, Any]] = []
-    with audio_path.open("wb") as f:
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                f.write(chunk["data"])
-            elif chunk["type"] == "WordBoundary":
-                boundaries.append(
-                    {
-                        "text": chunk["text"],
-                        "start": chunk["offset"] / 10_000_000.0,
-                        "duration": chunk["duration"] / 10_000_000.0,
-                    }
-                )
-    return boundaries
+    voices_to_try = [voice]
+    if voice != "pt-BR-AntonioNeural":
+        voices_to_try.append("pt-BR-AntonioNeural")
+
+    last_exc: Exception | None = None
+    for v_name in voices_to_try:
+        try:
+            communicate = edge_tts.Communicate(text=text, voice=v_name, rate=rate, boundary="WordBoundary")
+            boundaries: list[dict[str, Any]] = []
+            audio_bytes = bytearray()
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_bytes.extend(chunk["data"])
+                elif chunk["type"] == "WordBoundary":
+                    boundaries.append(
+                        {
+                            "text": chunk["text"],
+                            "start": chunk["offset"] / 10_000_000.0,
+                            "duration": chunk["duration"] / 10_000_000.0,
+                        }
+                    )
+            if audio_bytes:
+                audio_path.write_bytes(bytes(audio_bytes))
+                return boundaries
+        except Exception as exc:
+            last_exc = exc
+            continue
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("edge-tts retornou áudio vazio.")
 
 
 def _build_subtitle_chunks(

@@ -22,7 +22,7 @@ from copywriter import sanitize_compliance
 from scraper import strip_accents
 
 VOICE_A = "pt-BR-AntonioNeural"
-VOICE_B = "pt-BR-FranciscaNeural"
+VOICE_B = "pt-BR-ThalitaMultilingualNeural"
 
 AREA_BENEFITS = {
     "policial": "Trilha direta ao ponto com legislação, simulados e questões da banca.",

@@ -343,7 +343,7 @@ def run_publish_shorts(
         # TikTok orgânico: respeita intervalo mínimo de 24h e proporção 2 educativos : 1 comercial
         tt_res: dict[str, Any]
         if can_generate_tiktok_now():
-            tt_mode = choose_next_post_mode(requested_mode=os.getenv("TIKTOK_POST_MODE", "auto"))
+            tt_mode = choose_next_post_mode(requested_mode=os.getenv("TIKTOK_POST_MODE", "auto"), enforce_warmup=True)
             tt_media = generate_tiktok_video(
                 course,
                 output_dir=Path(output_dir) / "tiktok_prontos",

@@ -21,14 +21,19 @@ from copywriter import validate_tiktok_caption
 TIKTOK_PRONTOS_DIR = OUTPUT_DIR / "tiktok_prontos"
 TIKTOK_STUDIO_LOG_PATH = DATA_DIR / "tiktok_studio_log.json"
 TIKTOK_RENDER_STATE_PATH = DATA_DIR / "tiktok_render_state.json"
+TIKTOK_VIEWS_PATH = DATA_DIR / "tiktok_views.json"
+
+WARMUP_MIN_EDUCATIONAL = 5
+WARMUP_MIN_TOTAL_VIEWS = 300
+WARMUP_MAX_EDUCATIONAL_CAP = 10
 
 MAX_FILE_SIZE_BYTES = int(3.7 * 1024 * 1024)  # 3.7 MB
 MAX_AGE_HOURS = 24.0
 MIN_LEAD_MINUTES = 30
 MIN_INTERVAL_HOURS = 24.0
 
-# Horários de pico BRT para publicação no TikTok
-TIKTOK_SLOTS_BRT: tuple[str, ...] = YOUTUBE_PEAK_SLOTS_BRT
+# Horários de pico BRT para publicação no TikTok (inclui janela matinal 07:30 para concurseiros)
+TIKTOK_SLOTS_BRT: tuple[str, ...] = ("07:30",) + tuple(YOUTUBE_PEAK_SLOTS_BRT)
 
 
 def load_log(log_path: Path | str = TIKTOK_STUDIO_LOG_PATH) -> list[dict[str, Any]]:
@@ -65,17 +70,50 @@ def save_render_state(state: dict[str, Any], state_path: Path | str = TIKTOK_REN
     p.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def load_tiktok_total_views(views_path: Path | str = TIKTOK_VIEWS_PATH) -> int:
+    """Lê o total de visualizações em `data/tiktok_views.json` (retorna 0 se ausente)."""
+    p = Path(views_path)
+    if not p.exists():
+        return 0
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return int(data.get("total_views", 0) or 0)
+    except Exception:
+        return 0
+    return 0
+
+
 def choose_next_post_mode(
     state_path: Path | str = TIKTOK_RENDER_STATE_PATH,
     *,
     requested_mode: str = "auto",
+    views_path: Path | str | None = None,
+    enforce_warmup: bool = False,
+    warmup_min_educational: int = WARMUP_MIN_EDUCATIONAL,
+    warmup_min_views: int = WARMUP_MIN_TOTAL_VIEWS,
 ) -> str:
-    """Alterna 2 vídeos 100% educativos para cada 1 comercial (0->edu, 1->edu, 2->com, ...)."""
+    """Escolhe o modo do próximo vídeo TikTok (`educational` ou `commercial`).
+
+    - Com `enforce_warmup=True` (produção): publica os primeiros `warmup_min_educational`
+      vídeos 100% educativos (dicas puras) e mantém dicas puras enquanto a conta não atingir
+      `warmup_min_views` visualizações totais (até o teto de `WARMUP_MAX_EDUCATIONAL_CAP`).
+      Depois de aquecida, alterna automaticamente em 4 educativos : 1 comercial (80% dicas / 20% cursos).
+    - Com `enforce_warmup=False` (padrão): alterna diretamente em 2 educativos : 1 comercial.
+    """
     req = (requested_mode or "auto").strip().lower()
     if req in {"educational", "commercial"}:
         return req
     state = load_render_state(state_path)
     total = int(state.get("total_generated", 0))
+    if enforce_warmup:
+        if total < warmup_min_educational:
+            return "educational"
+        total_views = load_tiktok_total_views(views_path or TIKTOK_VIEWS_PATH)
+        if total_views < warmup_min_views and total < WARMUP_MAX_EDUCATIONAL_CAP:
+            return "educational"
+        post_warmup_idx = max(0, total - warmup_min_educational)
+        return "commercial" if (post_warmup_idx % 5 == 4) else "educational"
     return "commercial" if (total % 3 == 2) else "educational"
 
 
@@ -160,6 +198,11 @@ def list_eligible_videos(
         if not caption:
             continue
 
+        # Pula legendas antigas/invalidas para nao travar a fila (--max 1)
+        violations = validate_tiktok_caption(caption)
+        if violations:
+            continue
+
         meta_path = mp4.with_suffix(".meta.json")
         post_mode = "commercial"
         is_commercial = True
@@ -179,7 +222,7 @@ def list_eligible_videos(
                 "caption": caption,
                 "post_mode": post_mode,
                 "is_commercial": is_commercial,
-                "caption_violations": validate_tiktok_caption(caption),
+                "caption_violations": violations,
                 "size_bytes": stat.st_size,
                 "age_hours": round(age_hours, 2),
             }

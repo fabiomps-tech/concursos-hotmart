@@ -54,40 +54,100 @@ def parse_compact_count(raw: str) -> int:
 
 
 def collect_tiktok_views(page, out_path: Path | str = TIKTOK_VIEWS_PATH) -> dict[str, Any]:
-    """Lê visualizações da tabela de publicações do TikTok Studio (100% sem IA)."""
-    page.goto(TIKTOK_CONTENT_URL, wait_until="domcontentloaded", timeout=30000)
-    page.wait_for_timeout(3500)
+    """Lê visualizações das publicações do TikTok Studio (parser resiliente igual ao Achadinhos)."""
+    page.goto(TIKTOK_CONTENT_URL, wait_until="domcontentloaded", timeout=45000)
+    for _ in range(8):
+        issue = detect_login_or_captcha(page)
+        if issue:
+            return {"status": "blocked", "reason": issue, "videos": [], "total_views": 0}
+        try:
+            body = page.locator("body").inner_text(timeout=2000)
+            if ("Publicações" in body or "Posts" in body) and ("Visualizações" in body or "Views" in body):
+                break
+        except Exception:
+            pass
+        page.wait_for_timeout(1500)
+    page.wait_for_timeout(2000)
+
     issue = detect_login_or_captcha(page)
     if issue:
         return {"status": "blocked", "reason": issue, "videos": [], "total_views": 0}
 
-    rows = page.evaluate(
-        """
+    data = page.evaluate(
+        r"""
         () => {
-          const out = [];
-          const trs = Array.from(document.querySelectorAll('table tbody tr, [role="row"]'));
-          for (const row of trs) {
-            const cells = Array.from(row.querySelectorAll('td, [role="cell"]'));
-            if (cells.length < 3) continue;
-            const title = (cells[0].innerText || '').trim().split('\\n')[0].slice(0, 120);
-            const nums = cells.slice(1).map(c => (c.innerText || '').trim());
-            if (title) out.push({ title, cols: nums });
-          }
-          return out;
+            const body = document.body.innerText || '';
+            const lines = body.split('\n').map(l => l.trim()).filter(Boolean);
+            const videos = [];
+            for (let i = 0; i < lines.length; i++) {
+                // Detecta linhas de data PT-BR/EN tipo "18 de dez, 11:30" ou "Dec 18, 11:30"
+                if (/^\d{1,2}\s+de\s+[a-zç]{3,},?\s+\d{2}:\d{2}$/i.test(lines[i]) ||
+                    /^[a-z]{3,}\s+\d{1,2},?\s+\d{2}:\d{2}$/i.test(lines[i])) {
+                    const title = i > 0 ? lines[i - 1] : '';
+                    let views = '0';
+                    let likes = '0';
+                    let comments = '0';
+                    for (let j = i + 1; j < Math.min(i + 8, lines.length); j++) {
+                        if (/^\d+(?:[.,]\d+)?\s*(?:mil|k|m|mi)?$/i.test(lines[j])) {
+                            views = lines[j];
+                            likes = lines[j + 1] || '0';
+                            comments = lines[j + 2] || '0';
+                            break;
+                        }
+                    }
+                    if (title && !/^\d{2}:\d{2}$/.test(title)) {
+                        videos.push({
+                            title: Array.from(title).slice(0, 120).join(''),
+                            date: lines[i],
+                            views,
+                            likes,
+                            comments,
+                        });
+                    }
+                }
+            }
+            return videos;
         }
         """
     )
 
     videos: list[dict[str, Any]] = []
-    for r in rows or []:
-        cols = r.get("cols") or []
-        # Geralmente a coluna de visualizações é o primeiro número puro/compacto após status/privacidade
-        views = 0
-        for col in cols:
-            if re.match(r"^\d+(?:[.,]\d+)?\s*(?:mil|k|m|mi)?$", col.strip(), re.I):
-                views = parse_compact_count(col)
-                break
-        videos.append({"title": r.get("title", ""), "views": views})
+    for r in (data or [])[:30]:
+        videos.append(
+            {
+                "title": r.get("title", ""),
+                "date": r.get("date", ""),
+                "views": parse_compact_count(str(r.get("views") or "0")),
+                "likes": parse_compact_count(str(r.get("likes") or "0")),
+            }
+        )
+
+    # Fallback para tabela tradicional caso o DOM mude
+    if not videos:
+        rows = page.evaluate(
+            r"""
+            () => {
+                const out = [];
+                const trs = Array.from(document.querySelectorAll('table tbody tr, [role="row"]'));
+                for (const row of trs) {
+                    const cells = Array.from(row.querySelectorAll('td, [role="cell"]'));
+                    if (cells.length < 3) continue;
+                    const title = (cells[0].innerText || '').trim().split('\n')[0].slice(0, 120);
+                    const nums = cells.slice(1).map(c => (c.innerText || '').trim());
+                    if (title) out.push({ title, cols: nums });
+                }
+                return out;
+            }
+            """
+        )
+        for r in rows or []:
+            cols = r.get("cols") or []
+            views = 0
+            for col in cols:
+                if re.match(r"^\d+(?:[.,]\d+)?\s*(?:mil|k|m|mi)?$", col.strip(), re.I):
+                    views = parse_compact_count(col)
+                    break
+            videos.append({"title": r.get("title", ""), "views": views})
 
     payload = {
         "updated_at": datetime.now(BRT).isoformat(),
@@ -98,7 +158,6 @@ def collect_tiktok_views(page, out_path: Path | str = TIKTOK_VIEWS_PATH) -> dict
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return payload
-
 
 def _save_debug_screenshot(page, slug: str, etapa: str) -> Path:
     DEBUG_DIR.mkdir(parents=True, exist_ok=True)
@@ -151,6 +210,33 @@ def push_log_to_main() -> None:
     files = [p for p in ("data/tiktok_studio_log.json", "data/tiktok_views.json") if (BASE_DIR / p).exists()]
     if not files:
         return
+
+    # Auto-recuperacao de conflito binario em data/cursos.db ou rebase travado antes de commitar
+    if (BASE_DIR / ".git" / "rebase-merge").exists() or (BASE_DIR / ".git" / "rebase-apply").exists():
+        subprocess.run(["git", "rebase", "--abort"], cwd=str(BASE_DIR), check=False)
+
+    subprocess.run(["git", "fetch", "origin", "main"], cwd=str(BASE_DIR), check=False)
+    unmerged = subprocess.run(
+        ["git", "diff", "--name-only", "--diff-filter=U"],
+        cwd=str(BASE_DIR),
+        capture_output=True,
+        text=True,
+    )
+    if "data/cursos.db" in (unmerged.stdout or "").splitlines():
+        subprocess.run(["git", "checkout", "origin/main", "--", "data/cursos.db"], cwd=str(BASE_DIR), check=False)
+        subprocess.run(["git", "reset", "-q", "HEAD", "--", "data/cursos.db"], cwd=str(BASE_DIR), check=False)
+    else:
+        db_dirty = subprocess.run(["git", "diff", "--quiet", "--", "data/cursos.db"], cwd=str(BASE_DIR))
+        if db_dirty.returncode != 0:
+            subprocess.run(["git", "checkout", "origin/main", "--", "data/cursos.db"], cwd=str(BASE_DIR), check=False)
+
+    # Inclui tambem correcoes locais sincronizadas via Drive caso existam
+    for extra in ("auto_tiktok_studio.py", "tiktok_studio.py", "agent.py", "media_generator.py", "voice_script.py", "data/cursos_fila.json"):
+        if (BASE_DIR / extra).exists():
+            extra_dirty = subprocess.run(["git", "diff", "--quiet", "--", extra], cwd=str(BASE_DIR))
+            if extra_dirty.returncode != 0:
+                files.append(extra)
+
     subprocess.run(["git", "add", *files], cwd=str(BASE_DIR), check=True)
     diff = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(BASE_DIR))
     if diff.returncode != 0:
@@ -307,7 +393,7 @@ def _set_schedule_date_and_time(page, target_dt: datetime) -> None:
     page.wait_for_timeout(400)
 
 
-def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> dict[str, Any]:
+def schedule_single_video(page, item: dict[str, Any], target_dt: datetime, *, publish_now: bool = False) -> dict[str, Any]:
     """Executa o fluxo completo (a..l) no TikTok Studio para 1 vídeo."""
     slug = item["slug"]
     # Trava de qualidade antes de publicar: bloqueia se houver URL, t.me, Hotmart ou R$
@@ -403,45 +489,62 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> di
                     timeout_ms=2500,
                 )
 
-        # g) Em "Quando publicar", clicar em "Programar" (fallback: "Agendar" / "Schedule")
-        stage = "07_select_schedule"
-        ok_sched = _click_first_visible(
-            page,
-            (
-                "label:has-text('Programar')",
-                "span:text-is('Programar')",
-                "label:has-text('Agendar')",
-                "span:text-is('Agendar')",
-                "label:has-text('Schedule')",
-            ),
-            timeout_ms=5000,
-        )
-        if not ok_sched:
-            raise RuntimeError("Não encontrou a opção Programar/Agendar em 'Quando publicar'.")
-        page.wait_for_timeout(600)
+        if publish_now:
+            # g) Publicacao imediata: garante "Agora" selecionado em "Quando publicar"
+            stage = "07_select_now"
+            _click_first_visible(
+                page,
+                (
+                    "label:has-text('Agora')",
+                    "span:text-is('Agora')",
+                    "label:has-text('Now')",
+                ),
+                timeout_ms=2500,
+            )
+            page.wait_for_timeout(400)
+        else:
+            # g) Em "Quando publicar", clicar em "Programar" (fallback: "Agendar" / "Schedule")
+            stage = "07_select_schedule"
+            ok_sched = _click_first_visible(
+                page,
+                (
+                    "label:has-text('Programar')",
+                    "span:text-is('Programar')",
+                    "label:has-text('Agendar')",
+                    "span:text-is('Agendar')",
+                    "label:has-text('Schedule')",
+                ),
+                timeout_ms=5000,
+            )
+            if not ok_sched:
+                raise RuntimeError("Não encontrou a opção Programar/Agendar em 'Quando publicar'.")
+            page.wait_for_timeout(600)
 
-        # Modal de primeira vez: "Permitir que o vídeo seja salvo para publicação agendada?"
-        _click_first_visible(
-            page,
-            (
-                "[role='dialog'] button:has-text('Permitir')",
-                ".TUXModal-overlay button:has-text('Permitir')",
-                "button:has-text('Permitir')",
-                "button:has-text('Allow')",
-            ),
-            timeout_ms=2500,
-        )
-        page.wait_for_timeout(600)
+            # Modal de primeira vez: "Permitir que o vídeo seja salvo para publicação agendada?"
+            _click_first_visible(
+                page,
+                (
+                    "[role='dialog'] button:has-text('Permitir')",
+                    ".TUXModal-overlay button:has-text('Permitir')",
+                    "button:has-text('Permitir')",
+                    "button:has-text('Allow')",
+                ),
+                timeout_ms=2500,
+            )
+            page.wait_for_timeout(600)
 
-        # h) Ajustar data e hora (dropdowns de texto PT-BR)
-        stage = "08_set_datetime"
-        _set_schedule_date_and_time(page, target_dt)
+            # h) Ajustar data e hora (dropdowns de texto PT-BR)
+            stage = "08_set_datetime"
+            _set_schedule_date_and_time(page, target_dt)
 
-        # i) Clicar no botão final "Agendar" / "Programar"
+        # i) Clicar no botão final ("Publicar" se --agora, senão "Agendar" / "Programar")
         stage = "09_click_submit"
         submit = page.locator('button[data-e2e="post_video_button"]').first
         if submit.count() == 0:
-            submit = page.locator("button:has-text('Programar'), button:has-text('Agendar'), button:has-text('Schedule')").last
+            if publish_now:
+                submit = page.locator("button:has-text('Publicar'), button:has-text('Post')").last
+            else:
+                submit = page.locator("button:has-text('Programar'), button:has-text('Agendar'), button:has-text('Schedule')").last
         submit.scroll_into_view_if_needed()
         submit.click(timeout=10000)
         page.wait_for_timeout(1500)
@@ -472,7 +575,7 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> di
                 confirmed = True
                 break
             toast = page.locator(
-                "text=/agendad|programad|scheduled|Vídeo enviado|Your video has been scheduled/i"
+                "text=/publicad|agendad|programad|posted|scheduled|Vídeo enviado|Your video has been/i"
             ).first
             if toast.count() > 0 and toast.is_visible():
                 confirmed = True
@@ -489,7 +592,7 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime) -> di
             video_path=item["video_path"],
             post_mode=item.get("post_mode", "commercial"),
         )
-        return {"status": "scheduled", **entry}
+        return {"status": "published" if publish_now else "scheduled", **entry}
 
     except Exception as exc:
         shot = _save_debug_screenshot(page, slug, stage)
@@ -510,6 +613,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--headless", action="store_true", help="Executa navegador oculto (padrão: janela visível).")
     parser.add_argument("--fetch-media", action="store_true", help="Baixa tiktok_prontos/ da branch origin/media antes.")
     parser.add_argument("--collect-views", action="store_true", help="Coleta visualizações do TikTok Studio em data/tiktok_views.json.")
+    parser.add_argument("--agora", action="store_true", help="Publica imediatamente (Quando publicar = Agora) em vez de agendar.")
     parser.add_argument("--push", action="store_true", help="Faz commit e push de data/tiktok_studio_log.json e tiktok_views.json para main.")
     args = parser.parse_args(argv)
 
@@ -522,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
         fetch_media_from_branch()
 
     eligible = list_eligible_videos()[: max(0, args.max_videos)]
-    slots = next_free_slots(len(eligible))
+    slots = [datetime.now(BRT) for _ in eligible] if args.agora else next_free_slots(len(eligible))
     plan = [
         {
             "slug": item["slug"],
@@ -546,7 +650,7 @@ def main(argv: list[str] | None = None) -> int:
     views_res: dict[str, Any] | None = None
     with open_tiktok_context(headless=args.headless) as (_, page):
         for item, slot in zip(eligible, slots):
-            res = schedule_single_video(page, item, slot)
+            res = schedule_single_video(page, item, slot, publish_now=args.agora)
             results.append(res)
             if res.get("status") == "blocked":
                 print(f"[auto_tiktok] Interrompido: {res['reason']}")
@@ -554,7 +658,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.collect_views:
             views_res = collect_tiktok_views(page)
 
-    if args.push and (any(r.get("status") == "scheduled" for r in results) or views_res is not None):
+    if args.push and (any(r.get("status") in {"scheduled", "published"} for r in results) or views_res is not None):
         push_log_to_main()
 
     print(json.dumps({"results": results, "tiktok_views": views_res}, ensure_ascii=False, indent=2))
