@@ -284,14 +284,14 @@ async def _synthesize_edge_tts(
     text: str,
     voice: str,
     audio_path: Path,
-    rate: str = "+12%",
+    rate: str = "+5%",
 ) -> list[dict[str, Any]]:
     """Sintetiza narração com `edge-tts` (ritmo dinâmico +12% e fallback seguro) capturando `WordBoundary`."""
     import edge_tts
 
     voices_to_try = [voice]
-    if voice != "pt-BR-AntonioNeural":
-        voices_to_try.append("pt-BR-AntonioNeural")
+    if voice != "pt-BR-ThalitaMultilingualNeural":
+        voices_to_try.append("pt-BR-ThalitaMultilingualNeural")
 
     last_exc: Exception | None = None
     for v_name in voices_to_try:
@@ -550,7 +550,7 @@ def generate_short_video(
             "-vf",
             "tpad=stop_mode=clone:stop_duration=0.4",
             "-af",
-            "apad=pad_dur=0.4",
+            "highpass=f=85,equalizer=f=180:t=q:w=1.2:g=2.5,equalizer=f=4200:t=q:w=1.5:g=-2.0,acompressor=threshold=-18dB:ratio=2.5:attack=15:release=120,loudnorm=I=-15:TP=-1.5:LRA=9,apad=pad_dur=0.4",
             "-c:v",
             "libx264",
             "-preset",
@@ -881,7 +881,7 @@ def generate_tiktok_video(
             "-vf",
             "tpad=stop_mode=clone:stop_duration=0.4",
             "-af",
-            "apad=pad_dur=0.4",
+            "highpass=f=85,equalizer=f=180:t=q:w=1.2:g=2.5,equalizer=f=4200:t=q:w=1.5:g=-2.0,acompressor=threshold=-18dB:ratio=2.5:attack=15:release=120,loudnorm=I=-15:TP=-1.5:LRA=9,apad=pad_dur=0.4",
             "-c:v",
             "libx264",
             "-preset",

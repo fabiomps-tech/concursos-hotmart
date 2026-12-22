@@ -530,7 +530,7 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime, *, pu
         stage = "06_disclosures"
         _toggle_switch_near_label(page, r"Conte[úu]do gerado por IA|AI-generated content")
         page.wait_for_timeout(300)
-        if item.get("is_commercial", True):
+        if False and item.get("is_commercial", True):  # desativado: #publi vai na legenda, sem toggle Conteudo de marca
             if _toggle_switch_near_label(page, r"Divulgue o conte[úu]do|Disclose video content"):
                 page.wait_for_timeout(400)
                 _click_first_visible(

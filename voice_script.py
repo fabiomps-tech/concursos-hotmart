@@ -21,8 +21,8 @@ from config import get_gemini_api_key, get_gemini_model, is_voice_ab_enabled
 from copywriter import sanitize_compliance
 from scraper import strip_accents
 
-VOICE_A = "pt-BR-AntonioNeural"
-VOICE_B = "pt-BR-ThalitaMultilingualNeural"
+VOICE_A = "pt-BR-ThalitaMultilingualNeural"
+VOICE_B = "en-US-AndrewMultilingualNeural"
 
 AREA_BENEFITS = {
     "policial": "Trilha direta ao ponto com legislação, simulados e questões da banca.",
