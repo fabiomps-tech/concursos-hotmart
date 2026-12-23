@@ -223,5 +223,35 @@
     "scheduled_for": "2026-12-23T13:30:00-03:00",
     "uploaded_at": "2026-12-23T01:27:51.298112+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_19",
+    "curso_num": 19,
+    "concurso": "Polícia Federal",
+    "title": "Método Atalho — Agente da Polícia Federal",
+    "hotmart_code": "b109138490v",
+    "price": 899.04,
+    "platform": "youtube",
+    "video_id": "-eRNAqudBJQ",
+    "remote_url": "https://www.youtube.com/shorts/-eRNAqudBJQ",
+    "voice_variant": "B",
+    "scheduled_for": "2026-12-23T16:30:00-03:00",
+    "uploaded_at": "2026-12-23T11:06:46.135528+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_18",
+    "curso_num": 18,
+    "concurso": "Português para Concursos",
+    "title": "Português para Passar — Prof. Larissa Ataíde",
+    "hotmart_code": "x109138476x",
+    "price": 147.0,
+    "platform": "youtube",
+    "video_id": "LiMgOthA5gA",
+    "remote_url": "https://www.youtube.com/shorts/LiMgOthA5gA",
+    "voice_variant": "B",
+    "scheduled_for": "2026-12-23T18:30:00-03:00",
+    "uploaded_at": "2026-12-23T11:07:33.828021+00:00",
+    "cancelled": false
   }
 ]
