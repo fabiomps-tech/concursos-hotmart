@@ -253,5 +253,35 @@
     "scheduled_for": "2026-12-23T18:30:00-03:00",
     "uploaded_at": "2026-12-23T11:07:33.828021+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_17",
+    "curso_num": 17,
+    "concurso": "Direito Penal",
+    "title": "Manual de Direito Penal Simplificado para Concursos",
+    "hotmart_code": "h109138441t",
+    "price": 127.0,
+    "platform": "youtube",
+    "video_id": "9oeJD3fmQQ0",
+    "remote_url": "https://www.youtube.com/shorts/9oeJD3fmQQ0",
+    "voice_variant": "B",
+    "scheduled_for": "2026-12-23T20:00:00-03:00",
+    "uploaded_at": "2026-12-23T16:06:57.285442+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_16",
+    "curso_num": 16,
+    "concurso": "Raciocínio Lógico e Matemática",
+    "title": "Exatas Express — Raciocínio Lógico e Matemática para Concursos",
+    "hotmart_code": "w109138463i",
+    "price": 197.0,
+    "platform": "youtube",
+    "video_id": "0I-oml-YMAk",
+    "remote_url": "https://www.youtube.com/shorts/0I-oml-YMAk",
+    "voice_variant": "A",
+    "scheduled_for": "2026-12-23T21:30:00-03:00",
+    "uploaded_at": "2026-12-23T16:07:13.267316+00:00",
+    "cancelled": false
   }
 ]
