@@ -283,5 +283,35 @@
     "scheduled_for": "2026-12-23T21:30:00-03:00",
     "uploaded_at": "2026-12-23T16:07:13.267316+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_15",
+    "curso_num": 15,
+    "concurso": "PPMG",
+    "title": "Curso Polícia Penal de Minas Gerais (PPMG)",
+    "hotmart_code": "k109047010k",
+    "price": 397.0,
+    "platform": "youtube",
+    "video_id": "91NcU_JuFFI",
+    "remote_url": "https://www.youtube.com/shorts/91NcU_JuFFI",
+    "voice_variant": "A",
+    "scheduled_for": "2026-12-24T11:30:00-03:00",
+    "uploaded_at": "2026-12-23T21:07:25.657298+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_14",
+    "curso_num": 14,
+    "concurso": "PMCE",
+    "title": "Intensivão PMCE — Polícia Militar do Ceará",
+    "hotmart_code": "i109047289r",
+    "price": 390.9,
+    "platform": "youtube",
+    "video_id": "2upRCI-KQPA",
+    "remote_url": "https://www.youtube.com/shorts/2upRCI-KQPA",
+    "voice_variant": "B",
+    "scheduled_for": "2026-12-24T13:30:00-03:00",
+    "uploaded_at": "2026-12-23T21:08:23.730987+00:00",
+    "cancelled": false
   }
 ]
