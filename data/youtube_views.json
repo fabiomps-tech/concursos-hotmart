@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-23T16:58:55.058045+00:00",
+  "updated_at": "2026-12-24T10:06:00.140002+00:00",
   "videos": [
     {
       "course_id": "curso_2",
@@ -139,7 +139,7 @@
       "scheduled_for": "2026-12-21T11:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 34,
+      "views": 36,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -165,7 +165,7 @@
       "scheduled_for": "2026-12-21T16:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 24,
+      "views": 25,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -178,7 +178,7 @@
       "scheduled_for": "2026-12-23T11:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 0,
+      "views": 16,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -191,7 +191,7 @@
       "scheduled_for": "2026-12-23T13:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 8,
+      "views": 26,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -202,12 +202,12 @@
       "video_id": "-eRNAqudBJQ",
       "voice_variant": "B",
       "scheduled_for": "2026-12-23T16:30:00-03:00",
-      "is_due": false,
-      "is_public": false,
-      "views": 0,
+      "is_due": true,
+      "is_public": true,
+      "views": 42,
       "likes": 0,
       "comments": 0,
-      "privacy": "private"
+      "privacy": "public"
     },
     {
       "course_id": "curso_18",
@@ -215,12 +215,12 @@
       "video_id": "LiMgOthA5gA",
       "voice_variant": "B",
       "scheduled_for": "2026-12-23T18:30:00-03:00",
-      "is_due": false,
-      "is_public": false,
-      "views": 0,
+      "is_due": true,
+      "is_public": true,
+      "views": 22,
       "likes": 0,
       "comments": 0,
-      "privacy": "private"
+      "privacy": "public"
     },
     {
       "course_id": "curso_17",
@@ -228,6 +228,32 @@
       "video_id": "9oeJD3fmQQ0",
       "voice_variant": "B",
       "scheduled_for": "2026-12-23T20:00:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 5,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_16",
+      "curso_num": 16,
+      "video_id": "0I-oml-YMAk",
+      "voice_variant": "A",
+      "scheduled_for": "2026-12-23T21:30:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 36,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_15",
+      "curso_num": 15,
+      "video_id": "91NcU_JuFFI",
+      "voice_variant": "A",
+      "scheduled_for": "2026-12-24T11:30:00-03:00",
       "is_due": false,
       "is_public": false,
       "views": 0,
@@ -236,11 +262,11 @@
       "privacy": "private"
     },
     {
-      "course_id": "curso_16",
-      "curso_num": 16,
-      "video_id": "0I-oml-YMAk",
-      "voice_variant": "A",
-      "scheduled_for": "2026-12-23T21:30:00-03:00",
+      "course_id": "curso_14",
+      "curso_num": 14,
+      "video_id": "2upRCI-KQPA",
+      "voice_variant": "B",
+      "scheduled_for": "2026-12-24T13:30:00-03:00",
       "is_due": false,
       "is_public": false,
       "views": 0,
