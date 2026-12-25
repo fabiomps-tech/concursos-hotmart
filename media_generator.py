@@ -152,6 +152,25 @@ def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int) 
     return lines
 
 
+def _fit_text(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    max_width: int,
+    *,
+    max_height: int,
+    max_size: int,
+    min_size: int = 24,
+) -> tuple[Any, list[str], int]:
+    """Reduz a fonte até o texto inteiro caber na área (nunca corta frase no meio)."""
+    for size in range(max_size, min_size - 1, -2):
+        font = _find_font(size, bold=True)
+        lines = _wrap_text(draw, text, font, max_width)
+        line_h = round(size * 1.4)
+        if len(lines) * line_h <= max_height:
+            break
+    return font, lines, line_h
+
+
 def _draw_centered_box(
     draw: ImageDraw.ImageDraw,
     text: str,
@@ -608,7 +627,6 @@ def _render_tiktok_canvas(
     draw = ImageDraw.Draw(canvas)
 
     font_badge = _find_font(38, bold=True)
-    font_concurso = _find_font(54, bold=True)
     font_hook = _find_font(62, bold=True)
     font_meta = _find_font(34, bold=False)
 
@@ -628,12 +646,15 @@ def _render_tiktok_canvas(
 
     # Identificação limpa do concurso/banca (sem preço, sem garantia, sem nº na vitrine)
     header_text = course["concurso"].upper()
-    h_lines = _wrap_text(draw, header_text, font_concurso, WIDTH - 2 * SAFE_X_MARGIN)
+    # Nome longo diminui para caber em 1 linha e não empurrar o subtítulo para cima do painel
+    font_concurso, h_lines, h_step = _fit_text(
+        draw, header_text, WIDTH - 2 * SAFE_X_MARGIN, max_height=76, max_size=54
+    )
     y_h = 260
-    for ln in h_lines[:2]:
+    for ln in h_lines:
         bb = draw.textbbox((0, 0), ln, font=font_concurso)
         draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_h), ln, font=font_concurso, fill=accent)
-        y_h += 68
+        y_h += h_step
 
     sub_meta = f"Banca: {banca}" if has_banca else "Foco em questões e revisão ativa"
     bb_m = draw.textbbox((0, 0), sub_meta, font=font_meta)
@@ -665,12 +686,14 @@ def _render_tiktok_canvas(
             pad_x=24,
             pad_y=12,
         )
-        tip_lines = _wrap_text(draw, script_info["tip"], _find_font(42, bold=True), (WIDTH - 2 * SAFE_X_MARGIN) - 80)
-        y_t = 605
-        for ln in tip_lines[:4]:
-            bb = draw.textbbox((0, 0), ln, font=_find_font(42, bold=True))
-            draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_t), ln, font=_find_font(42, bold=True), fill=(241, 245, 249))
-            y_t += 62
+        tip_font, tip_lines, line_h = _fit_text(
+            draw, script_info["tip"], (WIDTH - 2 * SAFE_X_MARGIN) - 80, max_height=310, max_size=42
+        )
+        y_t = 590 + (320 - len(tip_lines) * line_h) // 2
+        for ln in tip_lines:
+            bb = draw.textbbox((0, 0), ln, font=tip_font)
+            draw.text(((WIDTH - (bb[2] - bb[0])) // 2, y_t), ln, font=tip_font, fill=(241, 245, 249))
+            y_t += line_h
 
     # Rodapé editorial discreto (sem "Nº X NA VITRINE", sem URL, sem Hotmart)
     footer_txt = "@vitrineconcursos  ·  #publi" if script_info["is_commercial"] else "@vitrineconcursos"

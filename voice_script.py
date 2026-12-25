@@ -301,6 +301,10 @@ def _tiktok_objective_tip(course: dict[str, Any]) -> str:
         if b_key in banca_norm:
             return tip
     area_norm = strip_accents(course.get("area", "")).lower()
+    # A dica da área "base" fala de português: não serve para informática, raciocínio lógico etc.
+    concurso_norm = strip_accents(course.get("concurso", "")).lower()
+    if area_norm == "assinaturas & base" and not any(k in concurso_norm for k in ("portugues", "redacao", "base")):
+        area_norm = ""
     return AREA_TIPS.get(
         area_norm,
         "Evite acumular teoria sem prática: estude um bloco curto, resolva questões da banca e revise seus erros no dia seguinte.",

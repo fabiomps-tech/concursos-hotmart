@@ -5,7 +5,10 @@ from datetime import datetime, timedelta, timezone
 
 import agent
 import tiktok_studio as ts
-from media_generator import prune_media_directory
+from PIL import Image, ImageDraw
+
+from media_generator import _fit_text, prune_media_directory
+from voice_script import AREA_TIPS, BANCA_TIPS, _tiktok_objective_tip
 
 
 def _course(n: int) -> dict:
@@ -51,3 +54,18 @@ def test_erro_no_tiktok_nao_derruba_a_rodada(monkeypatch):
     assert agent.run_daily_tiktok(DB())["status"] == "error"
     monkeypatch.setattr(agent, "can_generate_tiktok_now", lambda **k: False)
     assert agent.run_daily_tiktok(DB())["status"] == "skipped_cadence"
+
+
+def test_dica_na_tela_nunca_e_cortada():
+    draw = ImageDraw.Draw(Image.new("RGB", (1080, 1920)))
+    for dica in (*BANCA_TIPS.values(), *AREA_TIPS.values()):
+        _, linhas, altura = _fit_text(draw, dica, 780, max_height=310, max_size=42)
+        assert " ".join(linhas) == dica
+        assert len(linhas) * altura <= 310
+
+
+def test_dica_de_portugues_so_em_curso_de_portugues():
+    base = {"banca": "Todas as Bancas", "area": "Assinaturas & Base"}
+    assert "Português" in _tiktok_objective_tip({**base, "concurso": "Português Completo"})
+    assert "Português" not in _tiktok_objective_tip({**base, "concurso": "Informática para Concursos"})
+    assert "Português" not in _tiktok_objective_tip({**base, "concurso": "Raciocínio Lógico e Matemática"})
