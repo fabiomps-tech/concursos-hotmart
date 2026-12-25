@@ -286,17 +286,21 @@ def push_log_to_main() -> None:
         )
 
     # 5. Sincroniza com origin/main e envia (com 1 retentativa em caso de push concorrente do Actions)
-    for attempt in range(2):
+    for attempt in range(4):
         _run_git("update-index", "-q", "--refresh")
         pull = _run_git("pull", "--rebase", "--autostash", "origin", "main")
         if pull.returncode != 0:
+            # O Google Drive (G:) às vezes marca arquivo recém-gravado como alterado: espera e tenta de novo
             _abort_in_progress()
+            if attempt < 3:
+                time.sleep(5)
+                continue
             raise subprocess.CalledProcessError(pull.returncode, pull.args)
 
         push = _run_git("push", "origin", "main")
         if push.returncode == 0:
             return
-        if attempt == 0:
+        if attempt < 3:
             time.sleep(2)
             _run_git("fetch", "origin", "main")
             continue
@@ -500,7 +504,14 @@ def schedule_single_video(page, item: dict[str, Any], target_dt: datetime, *, pu
 
         # d) Clicar no editor, selecionar tudo, apagar, colar legenda e Escape
         stage = "04_fill_caption"
-        editor.click(timeout=5000)
+        for tentativa in range(4):  # com internet lenta, a tela demora a aceitar o clique
+            try:
+                editor.click(timeout=15000)
+                break
+            except Exception:
+                if tentativa == 3:
+                    raise
+                _dismiss_popups(page)
         page.keyboard.press("Control+A")
         page.keyboard.press("Backspace")
         page.wait_for_timeout(200)
@@ -725,10 +736,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.collect_views:
             views_res = collect_tiktok_views(page)
 
-    if args.push and (any(r.get("status") in {"scheduled", "published"} for r in results) or views_res is not None):
-        push_log_to_main()
-
+    # Mostra o resultado antes do git: uma falha no envio do log não pode esconder o que aconteceu
     _safe_print_json({"results": results, "tiktok_views": views_res})
+    if args.push and (any(r.get("status") in {"scheduled", "published"} for r in results) or views_res is not None):
+        try:
+            push_log_to_main()
+        except subprocess.CalledProcessError as exc:
+            print(f"[auto_tiktok] AVISO: não consegui enviar o log ao GitHub ({exc}). A próxima rodada tenta de novo.")
+
     has_failure = any(r.get("status") in {"error", "blocked"} for r in results)
     return 1 if has_failure else 0
 
