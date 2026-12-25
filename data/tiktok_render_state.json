@@ -1,6 +1,6 @@
 {
-  "total_generated": 3,
-  "last_generated_at": "2026-12-23T01:27:08.188315+00:00",
+  "total_generated": 4,
+  "last_generated_at": "2026-12-25T16:13:01.156042+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -16,6 +16,11 @@
       "slug": "informatica-para-concursos-21",
       "post_mode": "educational",
       "generated_at": "2026-12-23T01:27:08.188315+00:00"
+    },
+    {
+      "slug": "inss-11",
+      "post_mode": "educational",
+      "generated_at": "2026-12-25T16:13:01.156042+00:00"
     }
   ]
 }
