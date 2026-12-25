@@ -951,6 +951,9 @@ def prune_media_directory(
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.name == "_index.json":
             continue
+        # `.git` do worktree nunca é mídia: apagá-lo quebra o envio para a branch `media`.
+        if ".git" in path.relative_to(root).parts:
+            continue
         rel = path.relative_to(root).as_posix()
         size = path.stat().st_size
         created_iso = index.get(rel) or now.isoformat()

@@ -40,7 +40,13 @@ from site_builder import build_site
 from telegram_client import post_course_to_telegram
 from bluesky_client import post_course_to_bluesky
 from tiktok_client import publish_tiktok_draft
-from tiktok_studio import can_generate_tiktok_now, choose_next_post_mode, record_tiktok_generation
+from tiktok_studio import (
+    MIN_GENERATION_INTERVAL_HOURS,
+    can_generate_tiktok_now,
+    choose_next_post_mode,
+    pick_course_for_tiktok,
+    record_tiktok_generation,
+)
 from youtube_client import (
     is_youtube_paused,
     load_social_log,
@@ -268,6 +274,52 @@ def select_courses_for_shorts(
     return selected
 
 
+def _generate_tiktok(
+    course: dict[str, Any],
+    *,
+    output_dir: Path | str,
+    variant_offset: int = 0,
+    offline_mock: bool = False,
+) -> dict[str, Any]:
+    """Gera 1 vídeo do TikTok, salva o pacote pronto e registra a geração."""
+    ready_dir = Path(output_dir) / "tiktok_prontos"
+    mode = choose_next_post_mode(requested_mode=os.getenv("TIKTOK_POST_MODE", "auto"), enforce_warmup=True)
+    media = generate_tiktok_video(
+        course,
+        output_dir=ready_dir,
+        post_mode=mode,
+        variant_offset=variant_offset,
+        offline_mock=offline_mock,
+    )
+    res = publish_tiktok_draft(course, media["video_path"], ready_dir=ready_dir, post_mode=mode)
+    res["cover_path"] = media["cover_path"]
+    record_tiktok_generation(course["slug"], mode)
+    return res
+
+
+def run_daily_tiktok(
+    db: Database,
+    *,
+    output_dir: Path | str = OUTPUT_DIR,
+    offline_mock: bool = False,
+) -> dict[str, Any]:
+    """Gera o vídeo diário do TikTok, com ou sem curso novo para o YouTube.
+
+    Um erro aqui não interrompe a rodada: os Shorts já enviados precisam ser registrados na main.
+    """
+    if not can_generate_tiktok_now(min_interval_hours=MIN_GENERATION_INTERVAL_HOURS):
+        return {"status": "skipped_cadence", "platform": "tiktok"}
+    pick = pick_course_for_tiktok(db.list_courses(channel="youtube"))
+    if pick is None:
+        return {"status": "no_courses", "platform": "tiktok"}
+    course, repeats = pick
+    try:
+        return _generate_tiktok(course, output_dir=output_dir, variant_offset=repeats, offline_mock=offline_mock)
+    except Exception as exc:
+        print(f"::warning::Vídeo diário do TikTok falhou ({course['slug']}): {exc}")
+        return {"status": "error", "platform": "tiktok", "slug": course["slug"], "error": str(exc)}
+
+
 def run_publish_shorts(
     db: Database,
     limit: int = 2,
@@ -303,6 +355,7 @@ def run_publish_shorts(
             "status": "quota_reached",
             "vitrine_updated": vitrine_updated,
             "published": [],
+            "tiktok_diario": run_daily_tiktok(db, output_dir=output_dir, offline_mock=offline_mock),
         }
 
     picks = select_courses_for_shorts(db, limit=effective_limit, log_path=log_path)
@@ -340,28 +393,6 @@ def run_publish_shorts(
                 results.append({"course_id": course["course_id"], "media": media, "youtube": yt_res})
                 break
 
-        # TikTok orgânico: respeita intervalo mínimo de 24h e proporção 2 educativos : 1 comercial
-        tt_res: dict[str, Any]
-        if can_generate_tiktok_now():
-            tt_mode = choose_next_post_mode(requested_mode=os.getenv("TIKTOK_POST_MODE", "auto"), enforce_warmup=True)
-            tt_media = generate_tiktok_video(
-                course,
-                output_dir=Path(output_dir) / "tiktok_prontos",
-                post_mode=tt_mode,
-                variant_offset=variant_offset,
-                offline_mock=offline_mock,
-            )
-            tt_res = publish_tiktok_draft(
-                course,
-                tt_media["video_path"],
-                ready_dir=Path(output_dir) / "tiktok_prontos",
-                post_mode=tt_mode,
-            )
-            tt_res["cover_path"] = tt_media["cover_path"]
-            record_tiktok_generation(course["slug"], tt_mode)
-        else:
-            tt_res = {"status": "skipped_cadence_24h", "platform": "tiktok"}
-
         ig_res = publish_reel_to_instagram(
             course,
             media["video_path"],
@@ -374,14 +405,15 @@ def run_publish_shorts(
                 "curso_num": course["curso_num"],
                 "media": media,
                 "youtube": yt_res,
-                "tiktok": tt_res,
                 "instagram": ig_res,
             }
         )
 
+    # TikTok: 1 vídeo por dia, com escolha própria de curso (independe do que subiu no YouTube)
     return {
         "status": "ok",
         "vitrine_updated": vitrine_updated,
         "selected_count": len(picks),
         "published": results,
+        "tiktok_diario": run_daily_tiktok(db, output_dir=output_dir, offline_mock=offline_mock),
     }

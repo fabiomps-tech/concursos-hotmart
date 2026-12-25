@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,9 @@ MAX_FILE_SIZE_BYTES = int(3.7 * 1024 * 1024)  # 3.7 MB
 MAX_AGE_HOURS = 24.0
 MIN_LEAD_MINUTES = 30
 MIN_INTERVAL_HOURS = 24.0
+# Geração usa folga de 4h: as rodadas do GitHub atrasam alguns minutos e, com 24h exatas,
+# o vídeo do dia seria pulado. O agendamento no Studio continua com 24h entre posts.
+MIN_GENERATION_INTERVAL_HOURS = 20.0
 
 # Horários de pico BRT para publicação no TikTok (inclui janela matinal 07:30 para concurseiros)
 TIKTOK_SLOTS_BRT: tuple[str, ...] = ("07:30",) + tuple(YOUTUBE_PEAK_SLOTS_BRT)
@@ -158,6 +162,46 @@ def record_tiktok_generation(
 
 def registered_slugs(log_path: Path | str = TIKTOK_STUDIO_LOG_PATH) -> set[str]:
     return {str(item.get("slug", "")).strip() for item in load_log(log_path) if item.get("slug")}
+
+
+def base_slug(slug: str) -> str:
+    """Remove o sufixo de repetição (`prf-13-v2` -> `prf-13`)."""
+    return re.sub(r"-v\d+$", "", str(slug or "").strip())
+
+
+def pick_course_for_tiktok(
+    courses: list[dict[str, Any]],
+    *,
+    log_path: Path | str = TIKTOK_STUDIO_LOG_PATH,
+    state_path: Path | str = TIKTOK_RENDER_STATE_PATH,
+) -> tuple[dict[str, Any], int] | None:
+    """Escolhe o curso do próximo vídeo do TikTok, sem depender da fila do YouTube.
+
+    Prioriza quem foi menos agendado no TikTok e, no empate, quem foi gerado há mais tempo.
+    Em repetições devolve o curso com slug `-vN` (o agendador pula slugs já registrados)
+    e o número de repetições, que muda o gancho do vídeo.
+    """
+    if not courses:
+        return None
+    posts: dict[str, int] = {}
+    for item in load_log(log_path):
+        slug = base_slug(item.get("slug", ""))
+        if slug:
+            posts[slug] = posts.get(slug, 0) + 1
+    last_generated: dict[str, str] = {}
+    for item in load_render_state(state_path).get("history", []):
+        slug = base_slug(item.get("slug", ""))
+        last_generated[slug] = max(last_generated.get(slug, ""), str(item.get("generated_at", "")))
+
+    course = min(
+        courses,
+        key=lambda c: (posts.get(c["slug"], 0), last_generated.get(c["slug"], ""), int(c["curso_num"])),
+    )
+    count = posts.get(course["slug"], 0)
+    chosen = dict(course)
+    if count:
+        chosen["slug"] = f"{course['slug']}-v{count + 1}"
+    return chosen, count
 
 
 def list_eligible_videos(
