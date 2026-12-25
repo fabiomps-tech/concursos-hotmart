@@ -1,0 +1,10 @@
+{
+  "course_id": "curso_11",
+  "curso_num": 11,
+  "slug": "inss-11",
+  "post_mode": "educational",
+  "is_commercial": false,
+  "voice_variant": "A",
+  "voice_name": "pt-BR-ThalitaMultilingualNeural",
+  "duration_sec": 19.25
+}
