@@ -408,5 +408,27 @@
         "avg_views": 36.89
       }
     }
+  },
+  {
+    "date": "2026-12-27",
+    "alerts_count": 1,
+    "youtube_today": 0,
+    "youtube_total_views": 670,
+    "tiktok_total_views": 620,
+    "total_clicks": 1,
+    "sales_approved": 0,
+    "total_commission": 0.0,
+    "voice_ab": {
+      "A_antonio": {
+        "count": 12,
+        "total_views": 335,
+        "avg_views": 27.92
+      },
+      "B_francisca": {
+        "count": 9,
+        "total_views": 335,
+        "avg_views": 37.22
+      }
+    }
   }
 ]
