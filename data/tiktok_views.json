@@ -1,7 +1,13 @@
 {
-  "updated_at": "2026-12-26T15:30:56.772696-03:00",
-  "total_views": 540,
+  "updated_at": "2026-12-26T21:31:26.336763-03:00",
+  "total_views": 323,
   "videos": [
+    {
+      "title": "Preparação para Direito Previdenciário: constância em revisão e questões comentadas faz diferença real na nota. Caderno ",
+      "date": "26 de dez, 20:00",
+      "views": 27,
+      "likes": 1
+    },
     {
       "title": "Estudando para INSS (Cebraspe)? Um erro comum é focar só em teoria longa sem treinar o estilo de cobrança da prova. Prep",
       "date": "25 de dez, 20:00",
@@ -25,24 +31,6 @@
       "date": "21 de dez, 21:25",
       "views": 177,
       "likes": 8
-    },
-    {
-      "title": "Preparação para Magistério / Educação: constância em revisão e questões comentadas faz diferença real na nota. Conhecime",
-      "date": "20 de dez, 21:25",
-      "views": 113,
-      "likes": 4
-    },
-    {
-      "title": "Estudando para TJSC (FGV)? Um erro comum é focar só em teoria longa sem treinar o estilo de cobrança da prova. 700 quest",
-      "date": "19 de dez, 21:25",
-      "views": 129,
-      "likes": 8
-    },
-    {
-      "title": "Estudando para CNU — AFT (Cesgranrio)? Um erro comum é focar só em teoria longa sem treinar o estilo de cobrança da prov",
-      "date": "19 de dez, 08:35",
-      "views": 2,
-      "likes": 0
     }
   ]
 }
