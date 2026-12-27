@@ -1,6 +1,6 @@
 {
-  "total_generated": 5,
-  "last_generated_at": "2026-12-26T16:06:08.148327+00:00",
+  "total_generated": 6,
+  "last_generated_at": "2026-12-27T16:06:39.251842+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -26,6 +26,11 @@
       "slug": "direito-previdenciario-12",
       "post_mode": "educational",
       "generated_at": "2026-12-26T16:06:08.148327+00:00"
+    },
+    {
+      "slug": "pmce-14",
+      "post_mode": "educational",
+      "generated_at": "2026-12-27T16:06:39.251842+00:00"
     }
   ]
 }
