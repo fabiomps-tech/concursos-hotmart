@@ -1,6 +1,6 @@
 {
-  "total_generated": 6,
-  "last_generated_at": "2026-12-27T16:06:39.251842+00:00",
+  "total_generated": 7,
+  "last_generated_at": "2026-12-28T16:06:20.439300+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -31,6 +31,11 @@
       "slug": "pmce-14",
       "post_mode": "educational",
       "generated_at": "2026-12-27T16:06:39.251842+00:00"
+    },
+    {
+      "slug": "ppmg-15",
+      "post_mode": "educational",
+      "generated_at": "2026-12-28T16:06:20.439300+00:00"
     }
   ]
 }
