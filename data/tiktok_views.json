@@ -1,11 +1,17 @@
 {
-  "updated_at": "2026-12-27T18:31:02.852770-03:00",
-  "total_views": 631,
+  "updated_at": "2026-12-27T21:31:30.420816-03:00",
+  "total_views": 630,
   "videos": [
+    {
+      "title": "Preparação para PMCE: constância em revisão e questões comentadas faz diferença real na nota. Curso intensivo completo p",
+      "date": "27 de dez, 20:00",
+      "views": 0,
+      "likes": 0
+    },
     {
       "title": "Preparação para Direito Previdenciário: constância em revisão e questões comentadas faz diferença real na nota. Caderno ",
       "date": "26 de dez, 20:00",
-      "views": 91,
+      "views": 92,
       "likes": 3
     },
     {
@@ -43,12 +49,6 @@
       "date": "19 de dez, 21:25",
       "views": 129,
       "likes": 8
-    },
-    {
-      "title": "Estudando para CNU — AFT (Cesgranrio)? Um erro comum é focar só em teoria longa sem treinar o estilo de cobrança da prov",
-      "date": "19 de dez, 08:35",
-      "views": 2,
-      "likes": 0
     }
   ]
 }
