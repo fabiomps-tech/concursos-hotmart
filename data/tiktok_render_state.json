@@ -1,6 +1,6 @@
 {
-  "total_generated": 7,
-  "last_generated_at": "2026-12-28T16:06:20.439300+00:00",
+  "total_generated": 8,
+  "last_generated_at": "2026-12-29T21:07:09.754855+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -36,6 +36,11 @@
       "slug": "ppmg-15",
       "post_mode": "educational",
       "generated_at": "2026-12-28T16:06:20.439300+00:00"
+    },
+    {
+      "slug": "raciocinio-logico-e-matematica-16",
+      "post_mode": "educational",
+      "generated_at": "2026-12-29T21:07:09.754855+00:00"
     }
   ]
 }
