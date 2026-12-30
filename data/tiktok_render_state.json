@@ -1,6 +1,6 @@
 {
-  "total_generated": 8,
-  "last_generated_at": "2026-12-29T21:07:09.754855+00:00",
+  "total_generated": 9,
+  "last_generated_at": "2026-12-30T18:43:18.699499+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -41,6 +41,11 @@
       "slug": "raciocinio-logico-e-matematica-16",
       "post_mode": "educational",
       "generated_at": "2026-12-29T21:07:09.754855+00:00"
+    },
+    {
+      "slug": "direito-penal-17",
+      "post_mode": "educational",
+      "generated_at": "2026-12-30T18:43:18.699499+00:00"
     }
   ]
 }
