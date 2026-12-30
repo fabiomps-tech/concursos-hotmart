@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T10:05:49.270472+00:00",
+  "generated_at": "2026-12-30T17:25:51.116583+00:00",
   "courses_in_vitrine": 21,
   "youtube_today": 0,
   "youtube_daily_target": 6,
@@ -18,8 +18,8 @@
   },
   "tiktok_views": {
     "videos_count": 5,
-    "total_views": 353,
-    "updated_at": "2026-12-30T06:31:02.320508-03:00"
+    "total_views": 357,
+    "updated_at": "2026-12-30T12:31:01.940556-03:00"
   },
   "vitrine_clicks": {
     "total": 1,
@@ -46,5 +46,5 @@
     "by_sck": []
   },
   "top_telegram_searches": [],
-  "last_site_build": "2026-12-30T06:05:44.695219-03:00"
+  "last_site_build": "2026-12-30T14:05:04.232720-03:00"
 }
