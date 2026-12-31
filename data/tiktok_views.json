@@ -1,23 +1,29 @@
 {
-  "updated_at": "2026-12-30T18:34:15.236268-03:00",
-  "total_views": 365,
+  "updated_at": "2026-12-30T21:30:22.600594-03:00",
+  "total_views": 389,
   "videos": [
+    {
+      "title": "Preparação para Direito Penal: constância em revisão e questões comentadas faz diferença real na nota. E-book esquematiz",
+      "date": "30 de dez, 20:00",
+      "views": 18,
+      "likes": 1
+    },
     {
       "title": "Preparação para Raciocínio Lógico e Matemática: constância em revisão e questões comentadas faz diferença real na nota. ",
       "date": "29 de dez, 20:00",
-      "views": 79,
+      "views": 84,
       "likes": 3
     },
     {
       "title": "Preparação para PPMG: constância em revisão e questões comentadas faz diferença real na nota. Preparatório completo para",
       "date": "28 de dez, 20:00",
-      "views": 191,
+      "views": 192,
       "likes": 8
     },
     {
       "title": "Preparação para PMCE: constância em revisão e questões comentadas faz diferença real na nota. Curso intensivo completo p",
       "date": "27 de dez, 20:00",
-      "views": 0,
+      "views": 1,
       "likes": 0
     },
     {
@@ -25,12 +31,6 @@
       "date": "26 de dez, 20:00",
       "views": 94,
       "likes": 3
-    },
-    {
-      "title": "Estudando para INSS (Cebraspe)? Um erro comum é focar só em teoria longa sem treinar o estilo de cobrança da prova. Prep",
-      "date": "25 de dez, 20:00",
-      "views": 1,
-      "likes": 0
     }
   ]
 }
