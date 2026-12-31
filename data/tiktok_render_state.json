@@ -1,6 +1,6 @@
 {
-  "total_generated": 9,
-  "last_generated_at": "2026-12-30T18:43:18.699499+00:00",
+  "total_generated": 10,
+  "last_generated_at": "2026-12-31T16:06:32.622000+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -46,6 +46,11 @@
       "slug": "direito-penal-17",
       "post_mode": "educational",
       "generated_at": "2026-12-30T18:43:18.699499+00:00"
+    },
+    {
+      "slug": "portugues-para-concursos-18",
+      "post_mode": "commercial",
+      "generated_at": "2026-12-31T16:06:32.622000+00:00"
     }
   ]
 }
