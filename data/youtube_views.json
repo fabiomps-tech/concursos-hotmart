@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31T17:40:13.489742+00:00",
+  "updated_at": "2027-01-01T10:05:36.339747+00:00",
   "videos": [
     {
       "course_id": "curso_2",
@@ -269,7 +269,7 @@
       "scheduled_for": "2026-12-24T13:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 93,
+      "views": 95,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
