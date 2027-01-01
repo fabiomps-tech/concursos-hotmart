@@ -343,5 +343,35 @@
     "scheduled_for": "2027-01-01T16:30:00-03:00",
     "uploaded_at": "2027-01-01T16:06:26.012840+00:00",
     "cancelled": false
+  },
+  {
+    "course_id": "curso_10",
+    "curso_num": 10,
+    "concurso": "SEFAZ-GO",
+    "title": "SEFAZ-GO (Pós-Edital) — Economia Esquematizada para Auditor Fiscal",
+    "hotmart_code": "p109047530y",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "Fgf1CfJBCIM",
+    "remote_url": "https://www.youtube.com/shorts/Fgf1CfJBCIM",
+    "voice_variant": "B",
+    "scheduled_for": "2027-01-01T18:30:00-03:00",
+    "uploaded_at": "2027-01-01T21:07:31.032314+00:00",
+    "cancelled": false
+  },
+  {
+    "course_id": "curso_3",
+    "curso_num": 3,
+    "concurso": "Banco do Brasil",
+    "title": "Banco do Brasil — Matemática: Curso Teórico com Questões Cesgranrio",
+    "hotmart_code": "t109047127d",
+    "price": null,
+    "platform": "youtube",
+    "video_id": "SRK2_zHihE0",
+    "remote_url": "https://www.youtube.com/shorts/SRK2_zHihE0",
+    "voice_variant": "A",
+    "scheduled_for": "2027-01-01T20:00:00-03:00",
+    "uploaded_at": "2027-01-01T21:07:46.391794+00:00",
+    "cancelled": false
   }
 ]
