@@ -1,23 +1,29 @@
 {
-  "updated_at": "2026-12-31T18:30:30.428718-03:00",
-  "total_views": 593,
+  "updated_at": "2026-12-31T21:30:17.901436-03:00",
+  "total_views": 419,
   "videos": [
+    {
+      "title": "Preparação para Português para Concursos: constância em revisão e questões comentadas faz diferença real na nota. Curso ",
+      "date": "31 de dez, 20:00",
+      "views": 31,
+      "likes": 1
+    },
     {
       "title": "Preparação para Direito Penal: constância em revisão e questões comentadas faz diferença real na nota. E-book esquematiz",
       "date": "30 de dez, 20:00",
-      "views": 101,
+      "views": 103,
       "likes": 1
     },
     {
       "title": "Preparação para Raciocínio Lógico e Matemática: constância em revisão e questões comentadas faz diferença real na nota. ",
       "date": "29 de dez, 20:00",
-      "views": 88,
+      "views": 90,
       "likes": 4
     },
     {
       "title": "Preparação para PPMG: constância em revisão e questões comentadas faz diferença real na nota. Preparatório completo para",
       "date": "28 de dez, 20:00",
-      "views": 192,
+      "views": 194,
       "likes": 8
     },
     {
@@ -25,24 +31,6 @@
       "date": "27 de dez, 20:00",
       "views": 1,
       "likes": 0
-    },
-    {
-      "title": "Preparação para Direito Previdenciário: constância em revisão e questões comentadas faz diferença real na nota. Caderno ",
-      "date": "26 de dez, 20:00",
-      "views": 94,
-      "likes": 3
-    },
-    {
-      "title": "Estudando para INSS (Cebraspe)? Um erro comum é focar só em teoria longa sem treinar o estilo de cobrança da prova. Prep",
-      "date": "25 de dez, 20:00",
-      "views": 1,
-      "likes": 0
-    },
-    {
-      "title": "Estudando para SEFAZ-GO (FCC)? Um erro comum é focar só em teoria longa sem treinar o estilo de cobrança da prova. Econo",
-      "date": "22 de dez, 21:25",
-      "views": 116,
-      "likes": 2
     }
   ]
 }
