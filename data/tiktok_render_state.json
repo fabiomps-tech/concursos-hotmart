@@ -1,6 +1,6 @@
 {
-  "total_generated": 10,
-  "last_generated_at": "2026-12-31T16:06:32.622000+00:00",
+  "total_generated": 11,
+  "last_generated_at": "2027-01-01T16:07:06.686081+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -51,6 +51,11 @@
       "slug": "portugues-para-concursos-18",
       "post_mode": "commercial",
       "generated_at": "2026-12-31T16:06:32.622000+00:00"
+    },
+    {
+      "slug": "policia-federal-19",
+      "post_mode": "educational",
+      "generated_at": "2027-01-01T16:07:06.686081+00:00"
     }
   ]
 }
