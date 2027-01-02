@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-02T10:05:34.833716+00:00",
+  "updated_at": "2027-01-02T16:44:11.500964+00:00",
   "videos": [
     {
       "course_id": "curso_2",
@@ -282,7 +282,7 @@
       "scheduled_for": "2027-01-01T13:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 63,
+      "views": 61,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -295,7 +295,7 @@
       "scheduled_for": "2027-01-01T16:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 18,
+      "views": 19,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -308,7 +308,7 @@
       "scheduled_for": "2027-01-01T18:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 7,
+      "views": 8,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -332,6 +332,32 @@
       "video_id": "Wwd16CXhT8o",
       "voice_variant": "A",
       "scheduled_for": "2027-01-02T11:30:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 2,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_1",
+      "curso_num": 1,
+      "video_id": "BLB2NyDW1iw",
+      "voice_variant": "A",
+      "scheduled_for": "2027-01-02T13:30:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 2,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_9",
+      "curso_num": 9,
+      "video_id": "Vhucc_EnR0Q",
+      "voice_variant": "A",
+      "scheduled_for": "2027-01-02T16:30:00-03:00",
       "is_due": false,
       "is_public": false,
       "views": 0,
@@ -340,11 +366,11 @@
       "privacy": "private"
     },
     {
-      "course_id": "curso_1",
-      "curso_num": 1,
-      "video_id": "BLB2NyDW1iw",
+      "course_id": "curso_8",
+      "curso_num": 8,
+      "video_id": "YHco7GZfVH4",
       "voice_variant": "A",
-      "scheduled_for": "2027-01-02T13:30:00-03:00",
+      "scheduled_for": "2027-01-02T18:30:00-03:00",
       "is_due": false,
       "is_public": false,
       "views": 0,
