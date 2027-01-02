@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01T17:53:25.268408+00:00",
+  "updated_at": "2027-01-02T10:05:34.833716+00:00",
   "videos": [
     {
       "course_id": "curso_2",
@@ -269,7 +269,7 @@
       "scheduled_for": "2026-12-24T13:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 95,
+      "views": 97,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -282,7 +282,7 @@
       "scheduled_for": "2027-01-01T13:30:00-03:00",
       "is_due": true,
       "is_public": true,
-      "views": 27,
+      "views": 63,
       "likes": 0,
       "comments": 0,
       "privacy": "public"
@@ -293,6 +293,58 @@
       "video_id": "TvEJ7DYEYnY",
       "voice_variant": "A",
       "scheduled_for": "2027-01-01T16:30:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 18,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_10",
+      "curso_num": 10,
+      "video_id": "Fgf1CfJBCIM",
+      "voice_variant": "B",
+      "scheduled_for": "2027-01-01T18:30:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 7,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_3",
+      "curso_num": 3,
+      "video_id": "SRK2_zHihE0",
+      "voice_variant": "A",
+      "scheduled_for": "2027-01-01T20:00:00-03:00",
+      "is_due": true,
+      "is_public": true,
+      "views": 112,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "public"
+    },
+    {
+      "course_id": "curso_2",
+      "curso_num": 2,
+      "video_id": "Wwd16CXhT8o",
+      "voice_variant": "A",
+      "scheduled_for": "2027-01-02T11:30:00-03:00",
+      "is_due": false,
+      "is_public": false,
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "privacy": "private"
+    },
+    {
+      "course_id": "curso_1",
+      "curso_num": 1,
+      "video_id": "BLB2NyDW1iw",
+      "voice_variant": "A",
+      "scheduled_for": "2027-01-02T13:30:00-03:00",
       "is_due": false,
       "is_public": false,
       "views": 0,
