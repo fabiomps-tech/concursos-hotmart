@@ -1,0 +1,10 @@
+{
+  "course_id": "curso_20",
+  "curso_num": 20,
+  "slug": "tjsp-20",
+  "post_mode": "educational",
+  "is_commercial": false,
+  "voice_variant": "B",
+  "voice_name": "en-US-AndrewMultilingualNeural",
+  "duration_sec": 20.0
+}
