@@ -1,6 +1,6 @@
 {
-  "total_generated": 11,
-  "last_generated_at": "2027-01-01T16:07:06.686081+00:00",
+  "total_generated": 12,
+  "last_generated_at": "2027-01-02T16:07:02.772293+00:00",
   "history": [
     {
       "slug": "magisterio-educacao-9",
@@ -56,6 +56,11 @@
       "slug": "policia-federal-19",
       "post_mode": "educational",
       "generated_at": "2027-01-01T16:07:06.686081+00:00"
+    },
+    {
+      "slug": "tjsp-20",
+      "post_mode": "educational",
+      "generated_at": "2027-01-02T16:07:02.772293+00:00"
     }
   ]
 }
